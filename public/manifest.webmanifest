@@ -1,0 +1,16 @@
+{
+  "name": "Gato de Olla",
+  "short_name": "Gato de Olla",
+  "description": "Analiza tus partidas de chess.com y practica con tus errores.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#d3e4f7",
+  "theme_color": "#1f5fae",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icono-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
