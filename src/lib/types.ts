@@ -61,6 +61,8 @@ export interface Analysis {
   evals: Eval[]
   moves: MoveReview[]
   accuracy: { w: number; b: number }
+  /** Ya abriste su revisión; el análisis automático lo deja pendiente. */
+  seen?: boolean
 }
 
 export interface Exercise {
@@ -95,9 +97,19 @@ export interface Settings {
   dailyGoal: number
   playElo: number
   adaptive: boolean
+  autoAnalyze: boolean
+  /** Reloj contra Canela en segundos, como "300+3". Vacío es sin reloj. */
+  clock: string
+  puzzleElo: number
 }
 
 export interface Progress {
   beans: number
   byDay: Record<string, number>
 }
+
+/** Granos ganados un día en un aparato. */
+export interface Day { id: string; day: string; beans: number }
+
+/** Problema de táctica ya intentado. */
+export interface Solved { id: string; ok: boolean; at: number }

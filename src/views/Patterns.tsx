@@ -39,7 +39,7 @@ export function Patterns() {
       <Says mood={finding ? 'pensando' : 'dormido'}>
         <p>{finding ? finding.text : `Con ${reviewed.length === 1 ? 'una partida analizada' : `${reviewed.length} partidas analizadas`} todavía es pronto para ver patrones. Analiza al menos 3.`}</p>
         {finding && <p className="muted">Según {reviewed.length} partidas analizadas. Mientras más analices, más confiable es.</p>}
-        {pending.length > 0 && <button className="btn" disabled={!!job} onClick={() => analyze(pending)}>Analizar {pending.length} más</button>}
+        {pending.length > 0 && <button className="btn" disabled={!!job && !job.auto} onClick={() => analyze(pending)}>Analizar {pending.length} más</button>}
       </Says>
 
       {reviewed.length > 0 && (

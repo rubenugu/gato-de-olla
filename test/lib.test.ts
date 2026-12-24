@@ -4,9 +4,10 @@ import { buildReview, classify, exercisesFrom, formatEval, gameAccuracy, materia
 import { fromApi, fromPgn, isClosedMonth, openingFromUrl, splitPgn, type ApiGame } from '../src/lib/chesscom'
 import { parseInfo } from '../src/lib/engine'
 import { byClock, openingFamily, toCsv } from '../src/lib/patterns'
-import { nextElo, pickWeak } from '../src/lib/play'
+import { canWinOnTime, clkComment, formatClock, nextElo, parseControl, pickWeak } from '../src/lib/play'
 import { formatSan } from '../src/lib/san'
-import { addBeans, grade, pickLesson, streak } from '../src/lib/srs'
+import { grade, pickLesson, streak } from '../src/lib/srs'
+import { bandOf, bandOrder, nextPuzzleElo } from '../src/lib/tactics'
 import type { Eval, Exercise } from '../src/lib/types'
 
 const PGN = `[Event "Live Chess"]
@@ -89,8 +90,7 @@ describe('hábitos y juego', () => {
     expect(pickLesson([ex, { ...ex, id: 'b', due: 9e15 }])).toHaveLength(1)
   })
   it('mantiene la racha de ayer', () => {
-    let p = addBeans({ beans: 0, byDay: {} }, 10, new Date(2026, 11, 22))
-    p = addBeans(p, 10, new Date(2026, 11, 23))
+    const p = { beans: 20, byDay: { '2026-12-22': 10, '2026-12-23': 10 } }
     expect(streak(p, new Date(2026, 11, 24))).toBe(2)
     expect(streak(p, new Date(2026, 11, 26))).toBe(0)
   })
@@ -100,6 +100,19 @@ describe('hábitos y juego', () => {
     const lines = [{ ...ev(30, ['e2e4']), multipv: 1 }, { ...ev(-90, ['f2f3']), multipv: 2 }]
     for (let i = 0; i < 200; i++) expect(legal).toContain(pickWeak(lines, legal, 400, 'w'))
     expect([nextElo(400, 'loss'), nextElo(800, 'win')]).toEqual([400, 850])
+  })
+  it('lleva el reloj en el formato de chess.com', () => {
+    expect(parseControl('180+2')).toEqual({ base: 180_000, inc: 2000 })
+    expect([formatClock(61_000), formatClock(9_840), formatClock(-5)]).toEqual(['1:01', '0:09.8', '0:00.0'])
+    expect(parseGame(`1. e4 {${clkComment(179_900)}} *`).clocks).toEqual([179.9])
+    expect(canWinOnTime('4k3/8/8/8/8/8/8/4KB2 w - - 0 1', 'w')).toBe(false)
+    expect(canWinOnTime('4k3/7p/8/8/8/8/8/4K3 w - - 0 1', 'b')).toBe(true)
+  })
+  it('ajusta el nivel de táctica', () => {
+    expect([bandOf(100), bandOf(849), bandOf(9999)]).toEqual([400, 800, 2300])
+    expect(bandOrder(850).slice(0, 1)).toEqual([800])
+    expect(nextPuzzleElo(800, 800, true)).toBe(816)
+    expect(nextPuzzleElo(400, 400, false)).toBe(400)
   })
   it('traduce la notación', () => {
     expect(['Nxf3+', 'e8=Q#', 'O-O', 'Rad1'].map((s) => formatSan(s, 'es'))).toEqual(['Cxf3+', 'e8=D#', 'O-O', 'Tad1'])

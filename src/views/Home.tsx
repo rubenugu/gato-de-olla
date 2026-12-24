@@ -11,12 +11,12 @@ export function Home() {
   const share = Math.min(1, today / settings.dailyGoal)
   const days = streak(progress)
   const last = games.find((g) => g.source !== 'local') ?? games[0]
-  const reviewed = last && analyses.has(last.id)
+  const reviewed = last && analyses.get(last.id)?.seen
   const due = exercises.filter((e) => isDue(e)).length
 
   const openLast = () => {
     go('revision', last.id)
-    if (!reviewed && !job) void analyze([last.id])
+    if (!analyses.has(last.id) && (!job || job.auto)) void analyze([last.id])
   }
   const steps = [
     {
@@ -39,7 +39,7 @@ export function Home() {
   return (
     <>
       <section className="hero">
-        <Cat mood={share === 0 ? 'dormido' : 'contento'} rise={0.3 + share * 0.7} size={190} />
+        <Cat mood={share === 0 ? 'dormido' : 'contento'} rise={0.4 + share * 0.6} size={300} />
         <div>
           <h1>{share === 0 ? 'Canela sigue dormida' : share < 1 ? 'Canela ya se está asomando' : 'Canela está bien despierta'}</h1>
           <p>{share < 1 ? `Junta ${settings.dailyGoal - today} granos más para despertarla del todo hoy.` : `Llegaste a tu meta con ${today} granos hoy.`}</p>
@@ -57,7 +57,8 @@ export function Home() {
         {steps.map((s, i) => (
           <li key={s.title} className={i === next ? 'next' : s.done ? 'done' : ''}>
             <button className="cup" onClick={s.onClick} disabled={!s.enabled && !s.done} aria-label={s.title}>
-              {s.done ? <Check size={34} /> : <s.icon size={34} />}
+              <img src="./canela/jarrito.webp" alt="" width={112} height={112} />
+              <span>{s.done ? <Check size={22} /> : <s.icon size={22} />}</span>
             </button>
             <div><h2>{s.title}</h2><p>{s.note}</p></div>
           </li>

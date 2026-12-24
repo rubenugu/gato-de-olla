@@ -1,10 +1,15 @@
 import { Chess, type Square } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
-import { Chessboard } from 'react-chessboard'
+import { Chessboard, type PieceRenderObject } from 'react-chessboard'
 import { CLASS_INFO } from '../lib/analysis'
 import type { Color, MoveClass } from '../lib/types'
 
 export const ARROW = { mejor: '#1f8a5b', jugada: '#c2452f', motor: '#1f5fae' }
+
+/** Piezas de barro modeladas en 3D; se regeneran con tools/piezas.html. */
+const PIECES: PieceRenderObject = Object.fromEntries(['w', 'b'].flatMap((c) => [...'KQRBNP'].map((p) => [
+  c + p, () => <img className="piece" src={`./piezas/${c}${p}.webp`} alt="" draggable={false} />,
+])))
 
 interface Props {
   fen: string
@@ -18,7 +23,7 @@ interface Props {
   hint?: string
 }
 
-const PROMOTIONS: [string, string, string][] = [['q', '♛', 'Dama'], ['r', '♜', 'Torre'], ['b', '♝', 'Alfil'], ['n', '♞', 'Caballo']]
+const PROMOTIONS: [string, string][] = [['q', 'Dama'], ['r', 'Torre'], ['b', 'Alfil'], ['n', 'Caballo']]
 
 export function Board({ fen, orientation, onMove, movable, lastMove, arrows = [], mark, hint }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
@@ -72,9 +77,11 @@ export function Board({ fen, orientation, onMove, movable, lastMove, arrows = []
         options={{
           position: fen,
           boardOrientation: orientation === 'w' ? 'white' : 'black',
-          lightSquareStyle: { backgroundColor: '#f2e3cb' },
-          darkSquareStyle: { backgroundColor: '#b3825b' },
-          lightSquareNotationStyle: { color: '#80552f' },
+          pieces: PIECES,
+          boardStyle: { background: 'none' },
+          lightSquareStyle: { backgroundColor: 'rgba(238,215,176,.93)' },
+          darkSquareStyle: { backgroundColor: 'rgba(150,92,52,.86)' },
+          lightSquareNotationStyle: { color: '#7a4a26' },
           darkSquareNotationStyle: { color: '#fff3e0' },
           squareStyles: styles,
           animationDurationInMs: 180,
@@ -103,11 +110,11 @@ export function Board({ fen, orientation, onMove, movable, lastMove, arrows = []
       )}
       {promotion && (
         <div className="promotion" role="dialog" aria-label="Elige la pieza">
-          {PROMOTIONS.map(([p, glyph, name]) => (
+          {PROMOTIONS.map(([p, name]) => (
             <button key={p} aria-label={name} onClick={() => {
               onMove!(promotion.from + promotion.to + p)
               setPromotion(null)
-            }}>{glyph}</button>
+            }}><img src={`./piezas/${chess.turn()}${p.toUpperCase()}.webp`} alt="" /></button>
           ))}
           <button className="link" onClick={() => setPromotion(null)}>Cancelar</button>
         </div>

@@ -2,18 +2,18 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ArrowUpDown } fro
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ARROW, Board } from '../components/Board'
-import { Cat, Says } from '../components/Cat'
+import { Cat, Says, type Mood } from '../components/Cat'
 import { EvalGraph } from '../components/Charts'
 import { CLASS_INFO, formatEval, isMistake, parseGame, playLine, winPercent } from '../lib/analysis'
 import { engines, type Line } from '../lib/engine'
 import { formatSan } from '../lib/san'
-import type { MoveClass } from '../lib/types'
+import type { MoveClass, MoveReview } from '../lib/types'
 import { explain, meOf, OUTCOME, rivalOf, shortDate } from '../lib/words'
 import { go } from '../router'
 import { useStore } from '../store'
 
 export function Review({ id }: { id: string }) {
-  const { games, analyses, settings, analyze, job } = useStore()
+  const { games, analyses, settings, analyze, markSeen, job } = useStore()
   const game = games.find((g) => g.id === id)
   const analysis = analyses.get(id)
   const parsed = useMemo(() => {
@@ -46,6 +46,10 @@ export function Review({ id }: { id: string }) {
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
   })
+
+  useEffect(() => {
+    if (analysis && !analysis.seen) markSeen(id)
+  }, [analysis, id, markSeen])
 
   const moveList = useRef<HTMLOListElement>(null)
   useEffect(() => {
@@ -109,20 +113,20 @@ export function Review({ id }: { id: string }) {
 
       <div className="side">
         {variation.length > 0 ? (
-          <Says mood="pensando">
+          <Says mood="pensando" watch={last?.slice(2, 4)}>
             <p>Estás explorando: {branch.sans.map(san).join(' ')}</p>
             <button className="link" onClick={() => setVariation([])}>Volver a la partida</button>
           </Says>
         ) : !analysis ? (
           <div className="invite">
-            <Cat mood={busy ? 'pensando' : 'contento'} size={120} />
+            <Cat mood={busy ? 'pensando' : 'contento'} size={170} />
             {busy ? <p>Analizando. Mientras tanto puedes recorrer la partida.</p> : (
               <><p>{OUTCOME[game.outcome]}{game.ending ? ` (${game.ending})` : ''}. ¿Vemos en qué momento cambió la partida?</p>
-                <button className="btn" disabled={!!job} onClick={() => analyze([id])}>Analizar partida</button></>
+                <button className="btn" disabled={!!job && !job.auto} onClick={() => analyze([id])}>Analizar partida</button></>
             )}
           </div>
         ) : move ? (
-          <Says mood={isMistake(move.cls) ? 'sorpresa' : move.cls === 'imprecision' ? 'pensando' : 'contento'}>
+          <Says watch={last?.slice(2, 4)} mood={reaction(move, move.color === game.userColor)}>
             <p>{explain(move, move.color === game.userColor, settings.notation)}</p>
             {isMistake(move.cls) && move.bestLine.length > 1 && <p className="line">Seguía: {move.bestLine.map(san).join(' ')}</p>}
           </Says>
@@ -171,6 +175,13 @@ export function Review({ id }: { id: string }) {
       </div>
     </div>
   )
+}
+
+/** Canela va contigo: le duelen tus errores graves y le sorprenden los del rival. */
+function reaction(m: MoveReview, mine: boolean): Mood {
+  if (isMistake(m.cls)) return mine && m.cls === 'grave' ? 'triste' : 'sorpresa'
+  if (m.san.endsWith('#')) return mine ? 'contento' : 'triste'
+  return m.cls === 'imprecision' ? 'pensando' : 'contento'
 }
 
 function EvalBar({ value, text, flipped }: { value: number; text: string; flipped: boolean }) {

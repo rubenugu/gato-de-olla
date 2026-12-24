@@ -47,7 +47,7 @@ export function Games() {
             </select>
             <label className="check"><input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} /> Sin analizar</label>
             {batch.length > 0 && (
-              <button className="btn" disabled={!!job} onClick={() => analyze(batch.map((g) => g.id))}>
+              <button className="btn" disabled={!!job && !job.auto} onClick={() => analyze(batch.map((g) => g.id))}>
                 Analizar {batch.length === 1 ? 'la partida pendiente' : `${batch.length} partidas`}
               </button>
             )}

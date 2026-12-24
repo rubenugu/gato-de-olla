@@ -7,6 +7,7 @@ import { Home } from './views/Home'
 import { Patterns } from './views/Patterns'
 import { Play } from './views/Play'
 import { Practice } from './views/Practice'
+import { Puzzles } from './views/Puzzles'
 import { Review } from './views/Review'
 import { SettingsView } from './views/Settings'
 
@@ -18,7 +19,7 @@ const TABS = [
 export function App() {
   const { view, arg } = useRoute()
   const { progress } = useStore()
-  const active = view === 'revision' ? 'partidas' : view
+  const active = view === 'revision' ? 'partidas' : view === 'tactica' ? 'ejercicios' : view
   return (
     <div className="app">
       <header className="top">
@@ -36,6 +37,7 @@ export function App() {
         {view === 'partidas' ? <Games />
           : view === 'revision' && arg ? <Review key={arg} id={arg} />
           : view === 'ejercicios' ? <Practice key={arg ?? 'todos'} motif={arg} />
+          : view === 'tactica' ? <Puzzles />
           : view === 'patrones' ? <Patterns />
           : view === 'jugar' ? <Play key={arg ?? 'nueva'} startFen={arg} />
           : view === 'ajustes' ? <SettingsView />
@@ -52,7 +54,7 @@ function JobBanner() {
   const fraction = engineLoad ? engineLoad.fraction : job && job.positions ? job.done / job.positions : 0
   const text = engineLoad
     ? `Descargando el motor ${engineLoad.kind === 'full' ? 'completo (95 MB, solo la primera vez)' : 'ligero'}`
-    : `Analizando contra ${game ? rivalOf(game).name : ''}${job!.total > 1 ? `, partida ${job!.index + 1} de ${job!.total}` : ''}`
+    : `${job!.auto ? 'Analizando tus partidas nuevas:' : 'Analizando'} contra ${game ? rivalOf(game).name : ''}${job!.total > 1 ? `, partida ${job!.index + 1} de ${job!.total}` : ''}`
   return (
     <div className="notice job" role="status">
       <span>{text}</span>

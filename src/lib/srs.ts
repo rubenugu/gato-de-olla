@@ -37,8 +37,3 @@ export function streak(p: Progress, today = new Date()): number {
   }
   return n
 }
-
-export function addBeans(p: Progress, amount: number, today = new Date()): Progress {
-  const k = dayKey(today)
-  return { beans: p.beans + amount, byDay: { ...p.byDay, [k]: (p.byDay[k] ?? 0) + amount } }
-}

@@ -27,7 +27,7 @@ export function Practice({ motif }: { motif?: string }) {
   const upcoming = pool.filter((e) => !isDue(e)).sort((a, b) => a.due - b.due)[0]
   return (
     <div className="center-page">
-      <Cat mood={due ? 'contento' : 'dormido'} size={190} rise={due ? 0.9 : 0.3} />
+      <Cat mood={due ? 'contento' : 'dormido'} size={240} rise={due ? 0.9 : 0.3} />
       <h1>{motif && MOTIF_LABEL[motif as Motif] ? MOTIF_LABEL[motif as Motif] : 'Practica con tus errores'}</h1>
       {due > 0 ? (
         <>
@@ -42,6 +42,7 @@ export function Practice({ motif }: { motif?: string }) {
           <button className="btn big" onClick={() => go('partidas')}>Elegir partidas</button>
         </>
       )}
+      <button className="btn quiet" onClick={() => go('tactica')}>Resolver problemas de táctica</button>
       {pool.length > 0 && <p className="muted">{learned} de {pool.length} aprendidas</p>}
       {motif && <a href="#/ejercicios">Ver todos los ejercicios</a>}
     </div>
@@ -71,7 +72,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
   if (!ex) {
     return (
       <div className="center-page">
-        <Cat mood="contento" rise={1} size={210} />
+        <Cat mood="contento" rise={1} size={260} />
         <h1>Lección terminada</h1>
         <p>Acertaste {score.first} de {initial.length} al primer intento y ganaste {score.beans} granos.</p>
         <button className="btn big" onClick={onExit}>Continuar</button>
@@ -148,7 +149,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
         <button className="icon" onClick={onExit} aria-label="Salir de la lección"><X /></button>
         <progress className="goal" value={index + (done ? 1 : 0)} max={queue.length} aria-label="Avance de la lección" />
       </div>
-      <Says mood={status === 'bien' ? 'contento' : status === 'casi' ? 'triste' : 'pensando'}>
+      <Says mood={status === 'bien' ? 'contento' : status === 'casi' ? 'triste' : 'pensando'} watch={tried?.slice(2, 4)}>
         <p><b>Juegan las {ex.color === 'w' ? 'blancas' : 'negras'}. Encuentra la mejor jugada.</b></p>
         <p className="muted">{game ? `De tu partida contra ${rivalOf(game).name}, jugada ${Math.ceil(ex.ply / 2)}` : `Jugada ${Math.ceil(ex.ply / 2)}`}</p>
       </Says>
