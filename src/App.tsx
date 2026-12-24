@@ -1,0 +1,63 @@
+import { ChartNoAxesColumn, Coffee, House, List, Puzzle, Settings as Gear, Swords, X } from 'lucide-react'
+import { rivalOf } from './lib/words'
+import { useRoute } from './router'
+import { useStore } from './store'
+import { Games } from './views/Games'
+import { Home } from './views/Home'
+import { Patterns } from './views/Patterns'
+import { Play } from './views/Play'
+import { Practice } from './views/Practice'
+import { Review } from './views/Review'
+import { SettingsView } from './views/Settings'
+
+const TABS = [
+  ['inicio', 'Inicio', House], ['partidas', 'Partidas', List], ['ejercicios', 'Ejercicios', Puzzle],
+  ['patrones', 'Patrones', ChartNoAxesColumn], ['jugar', 'Jugar', Swords],
+] as const
+
+export function App() {
+  const { view, arg } = useRoute()
+  const { progress } = useStore()
+  const active = view === 'revision' ? 'partidas' : view
+  return (
+    <div className="app">
+      <header className="top">
+        <a href="#/inicio" className="brand">Gato de Olla</a>
+        <span className="beans" title="Granos de café ganados"><Coffee size={18} aria-hidden="true" /> {progress.beans} granos</span>
+        <a href="#/ajustes" className="gear" aria-label="Ajustes"><Gear size={22} /></a>
+      </header>
+      <nav className="tabs" aria-label="Secciones">
+        {TABS.map(([id, label, Icon]) => (
+          <a key={id} href={`#/${id}`} aria-current={active === id ? 'page' : undefined}><Icon size={24} aria-hidden="true" />{label}</a>
+        ))}
+      </nav>
+      <main>
+        <JobBanner />
+        {view === 'partidas' ? <Games />
+          : view === 'revision' && arg ? <Review key={arg} id={arg} />
+          : view === 'ejercicios' ? <Practice key={arg ?? 'todos'} motif={arg} />
+          : view === 'patrones' ? <Patterns />
+          : view === 'jugar' ? <Play key={arg ?? 'nueva'} startFen={arg} />
+          : view === 'ajustes' ? <SettingsView />
+          : <Home />}
+      </main>
+    </div>
+  )
+}
+
+function JobBanner() {
+  const { job, jobError, engineLoad, games, cancelJob } = useStore()
+  if (!job && !engineLoad) return jobError ? <p className="notice bad" role="alert">{jobError}</p> : null
+  const game = job && games.find((g) => g.id === job.gameId)
+  const fraction = engineLoad ? engineLoad.fraction : job && job.positions ? job.done / job.positions : 0
+  const text = engineLoad
+    ? `Descargando el motor ${engineLoad.kind === 'full' ? 'completo (95 MB, solo la primera vez)' : 'ligero'}`
+    : `Analizando contra ${game ? rivalOf(game).name : ''}${job!.total > 1 ? `, partida ${job!.index + 1} de ${job!.total}` : ''}`
+  return (
+    <div className="notice job" role="status">
+      <span>{text}</span>
+      <progress value={fraction} max={1} aria-label={text} />
+      {job && <button className="icon" onClick={cancelJob} aria-label="Detener análisis"><X size={20} /></button>}
+    </div>
+  )
+}
