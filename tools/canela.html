@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Canela</title>
+<body style="margin:0;background:#e8f0fa;display:flex;flex-wrap:wrap" class="x">
+<script type="module">
+import { Canela } from '/src/three/canela.ts'
+const q = new URLSearchParams(location.search)
+const moods = (q.get('m') ?? 'dormido,contento,pensando,sorpresa,triste').split(',')
+const size = Number(q.get('s') ?? 400)
+const cat = window.cat = new Canela()
+document.body.append(cat.canvas)
+cat.resize(size)
+for (const m of moods) {
+  cat.set(m, 1); cat.blinkAt = 1e9; cat.blink = 0
+  for (let i = 0; i < 120; i++) cat.step(1 / 30)
+  cat.draw()
+  const img = new Image(size, size); img.src = cat.canvas.toDataURL('image/png'); document.body.append(img)
+}
+// Imágenes fijas: carteles de cada ánimo, jarrito solo e íconos de la app
+window.save = async () => {
+  const send = (name, cv, type = 'image/webp', q = .86) => new Promise((ok) => cv.toBlob(async (b) => { await fetch(`http://localhost:5191/${name}`, { method: 'POST', body: await b.arrayBuffer() }); ok() }, type, q))
+  const flat = (px, bg, pad = 0) => { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'
+    if (bg) { x.fillStyle = bg; x.fillRect(0, 0, px, px) } x.drawImage(cat.canvas, px * pad, px * pad, px * (1 - 2 * pad), px * (1 - 2 * pad)); return c }
+  cat.resize(512)
+  for (const m of ['dormido', 'contento', 'pensando', 'sorpresa', 'triste']) {
+    cat.set(m, 1); cat.blinkAt = 1e9; cat.twitchAt = 1e9; cat.blink = 0
+    for (let i = 0; i < 120; i++) { cat.blink = 0; cat.step(1 / 30) }
+    cat.draw(); await send(`canela/${m}.webp`, flat(360))
+    if (m !== 'contento') continue
+    for (const px of [512, 192]) await send(`icono-${px}.png`, flat(px, '#bcd6f2', .02), 'image/png')
+    await send('icono-maskable.png', flat(512, '#bcd6f2', .12), 'image/png')
+    await send('icono-180.png', flat(180, '#bcd6f2', .04), 'image/png')
+  }
+  cat.cat.visible = false; cat.paws.forEach((p) => (p.visible = false)); cat.draw(); await send('canela/jarrito.webp', flat(240))
+  return 'ok'
+}
+cat.canvas.remove()
+window.ready = true
+</script>

@@ -1,0 +1,112 @@
+<!doctype html><meta charset="utf-8"><title>Piezas</title>
+<body style="margin:0">
+<div id="t" style="display:grid;grid-template-columns:repeat(6,120px)"></div>
+<script type="module">
+// Modela las piezas y guarda cada una como imagen: la app no carga nada 3D para el tablero.
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+const S = 256
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(2); renderer.setSize(S, S)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.12
+const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .03).texture
+
+const lathe = (pts) => {
+  const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
+  return new THREE.LatheGeometry(c.getPoints(160).map((p) => new THREE.Vector2(Math.max(0, p.x), p.y)), 96)
+}
+// Base común: disco, moldura y pie
+const base = (r) => [[0, 0], [r * .97, 0], [r, .03], [r, .11], [r * .95, .155], [r * .86, .17], [r * .84, .2], [r * .85, .25], [r * .76, .3]]
+const shapes = {
+  P: () => [lathe([...base(.42), [.24, .42], [.165, .62], [.155, .7], [.27, .735], [.275, .765], [.17, .8], [.15, .82], [.24, .9], [.27, 1.01], [.235, 1.13], [.13, 1.21], [0, 1.235]])],
+  R: () => {
+    const g = [lathe([...base(.48), [.33, .42], [.265, .7], [.27, .92], [.37, .98], [.39, 1.02], [.39, 1.16], [.37, 1.18], [.27, 1.18], [.26, 1.12], [0, 1.1]])]
+    for (let i = 0; i < 6; i++) {
+      const shape = new THREE.Shape(); const a = .33
+      shape.absarc(0, 0, .39, -a, a); shape.absarc(0, 0, .265, a, -a, true)
+      const m = new THREE.ExtrudeGeometry(shape, { depth: .13, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 3, curveSegments: 12 })
+      m.rotateX(-Math.PI / 2); m.rotateY(i * Math.PI / 3 + Math.PI / 6); m.translate(0, 1.16, 0); g.push(m)
+    }
+    return g
+  },
+  B: () => {
+    const body = lathe([...base(.45), [.26, .45], [.165, .78], [.155, .9], [.29, .945], [.3, .975], [.19, 1.01], [.165, 1.04], [.245, 1.15], [.265, 1.27], [.205, 1.42], [.09, 1.545], [.05, 1.57], [.085, 1.61], [.085, 1.65], [.04, 1.69], [0, 1.695]])
+    const cut = new THREE.BoxGeometry(.022, .26, .36)
+    cut.translate(0, 0, .1); cut.rotateZ(-.6); cut.translate(.115, 1.36, .1); cut.userData = { dark: true }
+    return [body, cut]
+  },
+  Q: () => {
+    const g = [lathe([...base(.5), [.3, .5], [.18, .95], [.17, 1.12], [.32, 1.17], [.33, 1.2], [.2, 1.24], [.19, 1.28], [.27, 1.46], [.375, 1.62], [.36, 1.645], [.29, 1.6], [.2, 1.63], [.1, 1.72], [0, 1.74]])]
+    for (let i = 0; i < 9; i++) { const b = new THREE.SphereGeometry(.052, 20, 14); const a = i / 9 * Math.PI * 2; b.translate(Math.sin(a) * .355, 1.665, Math.cos(a) * .355); g.push(b) }
+    const top = new THREE.SphereGeometry(.082, 24, 18); top.translate(0, 1.79, 0); g.push(top)
+    return g
+  },
+  K: () => {
+    const g = [lathe([...base(.51), [.31, .52], [.19, 1.0], [.18, 1.18], [.34, 1.23], [.35, 1.26], [.21, 1.3], [.2, 1.34], [.25, 1.5], [.315, 1.69], [.3, 1.72], [.2, 1.76], [.07, 1.81], [0, 1.815]])]
+    const cross = new THREE.Shape(), a = .036, w = .125
+    for (const [i, [x, y]] of [[-a * 1.5, 0], [a * 1.5, 0], [a, .1], [w, .08], [w, .185], [a, .165], [a * 1.4, .28], [-a * 1.4, .28], [-a, .165], [-w, .185], [-w, .08], [-a, .1]].entries()) i ? cross.lineTo(x, y) : cross.moveTo(x, y)
+    const c = new THREE.ExtrudeGeometry(cross, { depth: .05, bevelEnabled: true, bevelSize: .016, bevelThickness: .016, bevelSegments: 4 })
+    c.translate(0, 1.81, -.025); g.push(c)
+    return g
+  },
+  N: () => {
+    const s = new THREE.Shape()
+    s.moveTo(-.3, .28); s.bezierCurveTo(-.36, .6, -.38, .95, -.2, 1.2); s.bezierCurveTo(-.12, 1.33, -.03, 1.4, .02, 1.5)
+    s.lineTo(.07, 1.385); s.bezierCurveTo(.2, 1.36, .27, 1.25, .33, 1.13); s.bezierCurveTo(.4, 1.02, .5, .95, .5, .875)
+    s.bezierCurveTo(.5, .8, .43, .76, .36, .785); s.bezierCurveTo(.28, .815, .22, .85, .12, .83)
+    s.bezierCurveTo(.12, .7, .3, .56, .31, .28); s.closePath()
+    const g = new THREE.ExtrudeGeometry(s, { depth: .17, bevelEnabled: true, bevelSize: .055, bevelThickness: .1, bevelSegments: 12, curveSegments: 40 })
+    g.translate(0, 0, -.085)
+    const p = g.getAttribute('position')
+    // Más angosto en el hocico y ancho en el pecho
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) * (1.25 - Math.max(0, y - .3) * .32 - Math.max(0, x) * .55)) }
+    g.computeVertexNormals()
+    const out = [lathe([...base(.47), [.38, .33], [.2, .36], [0, .36]]), g]
+    for (const z of [-1, 1]) {
+      const eye = new THREE.SphereGeometry(.036, 18, 14); eye.translate(.155, 1.165, z * .176); eye.userData = { dark: true }; out.push(eye)
+      const nose = new THREE.SphereGeometry(.02, 14, 10); nose.translate(.445, .9, z * .118); nose.userData = { dark: true }; out.push(nose)
+      for (let i = 0; i < 6; i++) { // Crin
+        const m = new THREE.TorusGeometry(.13, .012, 8, 22, 1.5); m.rotateZ(1.75 + i * .06); m.translate(-.1 + (i > 3 ? (i - 3) * .02 : -i * .012), .55 + i * .135, z * (.222 - i * .012)); m.userData = { dark: true }; out.push(m)
+      }
+    }
+    return out
+  },
+}
+const MAT = {
+  w: [{ color: 0xf6e8cd, roughness: .34, clearcoat: .8, clearcoatRoughness: .18 }, { color: 0x8a5a34, roughness: .6 }],
+  b: [{ color: 0x2b1a14, roughness: .3, clearcoat: .9, clearcoatRoughness: .16 }, { color: 0xb98a5c, roughness: .5 }],
+}
+async function shoot(color, kind) {
+  const scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = color === 'w' ? .5 : 1.05
+  const key = new THREE.DirectionalLight(0xfff3e2, color === 'w' ? 2.2 : 3.4); key.position.set(-2.6, 4.2, 3.2); key.castShadow = true
+  scene.add(key)
+  const rim = new THREE.DirectionalLight(0xcfe0ff, color === 'w' ? .5 : 2.4); rim.position.set(3, 2.2, -1.6); scene.add(rim)
+  const g = new THREE.Group()
+  for (const geo of shapes[kind]()) g.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, ...MAT[color][geo.userData.dark ? 1 : 0] })))
+  if (kind === 'N') g.rotation.y = Math.PI + .34
+  scene.add(g)
+  // Sombra suave sobre la casilla
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')
+  const gr = x.createRadialGradient(64, 64, 26, 64, 64, 63); gr.addColorStop(0, 'rgba(30,12,4,.62)'); gr.addColorStop(1, 'rgba(30,12,4,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128)
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, toneMapped: false, depthWrite: false }))
+  sh.rotation.x = -Math.PI / 2; sh.position.set(.13, .002, .03); scene.add(sh)
+  const H = 1.13 * { P: .86, R: .92, N: .93, B: .97, Q: 1, K: 1.07 }[kind], mid = H * .74, cam = new THREE.OrthographicCamera(-H, H, H, -H, .1, 20)
+  const tilt = .5; cam.position.set(0, mid + Math.sin(tilt) * 6, Math.cos(tilt) * 6); cam.lookAt(0, mid, 0)
+  renderer.render(scene, cam)
+  const small = document.createElement('canvas'); small.width = small.height = S
+  const sx = small.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(renderer.domElement, 0, 0, S, S)
+  return small
+}
+const out = {}
+for (const color of ['w', 'b']) for (const kind of 'KQRBNP') {
+  const cv = await shoot(color, kind)
+  out[color + kind] = cv.toDataURL('image/webp', .88)
+  const d = document.createElement('div'), n = document.getElementById('t').children.length
+  d.style.cssText = `width:120px;height:120px;background:${(n + Math.floor(n / 6)) % 2 ? '#a9744b' : '#ecd9b8'}`
+  const im = new Image(120, 120); im.src = out[color + kind]; d.append(im); document.getElementById('t').append(d)
+}
+window.out = out
+window.save = async () => { for (const [k, u] of Object.entries(out)) await fetch(`http://localhost:5191/piezas/${k}.webp`, { method: 'POST', body: await (await fetch(u)).arrayBuffer() }); return Object.keys(out).length }
+</script>
