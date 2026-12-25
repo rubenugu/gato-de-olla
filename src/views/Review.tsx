@@ -6,7 +6,7 @@ import { EvalGraph } from '../components/Charts'
 import { Icon } from '../components/Icon'
 import { CLASS_INFO, formatEval, isMistake, parseGame, playLine, winPercent } from '../lib/analysis'
 import { engines, type Line } from '../lib/engine'
-import { ideaOf } from '../lib/idea'
+import { ideaOf, missedMate } from '../lib/idea'
 import { isKey, playDelay } from '../lib/replay'
 import { formatSan } from '../lib/san'
 import type { MoveClass, MoveReview } from '../lib/types'
@@ -50,7 +50,8 @@ export function Review({ id }: { id: string }) {
   }
   useEffect(() => {
     if (from === null || !game) return
-    const stop = (p: number) => p >= total || (!!analysis?.moves[p - 1] && isKey(analysis.moves[p - 1], game.userColor))
+    const stop = (p: number) => p >= total || !!analysis?.moves[p - 1] && (isKey(analysis.moves[p - 1], game.userColor)
+      || (analysis.moves[p - 1].color === game.userColor && missedMate(analysis.moves[p - 1], analysis.evals[p - 1], analysis.evals[p]) > 0))
     if (ply >= total || (ply !== from && stop(ply))) return setFrom(null)
     let next = ply + 1
     while (!stop(next)) next++
@@ -112,7 +113,7 @@ export function Review({ id }: { id: string }) {
   const todo = trying && !replying ? trying.line[trying.step] : undefined
   const arrows = trying ? (todo ? [{ uci: todo, color: ARROW.mejor }] : []) : live && lines[0]?.pv[0]
     ? [{ uci: lines[0].pv[0], color: ARROW.motor }]
-    : move && mine && move.bestUci && !['mejor', 'excelente'].includes(move.cls) ? [{ uci: move.bestUci, color: ARROW.mejor }] : []
+    : move && mine && move.bestUci && (idea || !['mejor', 'excelente'].includes(move.cls)) ? [{ uci: move.bestUci, color: ARROW.mejor }] : []
 
   const top = orientation === 'w' ? game.black : game.white
   const bottom = orientation === 'w' ? game.white : game.black
@@ -129,7 +130,7 @@ export function Review({ id }: { id: string }) {
           <EvalBar value={evalNow ? winPercent(evalNow) : 50} text={evalNow ? formatEval(evalNow) : ''} flipped={orientation === 'b'} />
           <Board key={trial?.miss ?? 0}
             fen={fen} orientation={orientation} movable={game.userColor} lastMove={last} arrows={arrows}
-            mark={move && mine && !trying ? { square: move.uci.slice(2, 4), cls: move.cls } : undefined}
+            mark={move && mine && !trying ? { square: move.uci.slice(2, 4), cls: idea && !isMistake(move.cls) ? 'imprecision' : move.cls } : undefined}
             onMove={trying && !todo ? undefined : (uci) => {
               if (trial) return setTrial(uci === todo ? { ...trial, step: trial.step + 1, wrong: false } : { ...trial, wrong: true, miss: trial.miss + 1 })
               setFrom(null)
@@ -174,7 +175,7 @@ export function Review({ id }: { id: string }) {
             )}
           </Says>
         ) : move ? (
-          <Says watch={last?.slice(2, 4)} mood={reaction(move, mine)}>
+          <Says watch={last?.slice(2, 4)} mood={idea && !isMistake(move.cls) ? 'pensando' : reaction(move, mine)}>
             <p>{(mine && idea?.text) || explain(move, mine)}</p>
           </Says>
         ) : (

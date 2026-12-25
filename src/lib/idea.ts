@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { uciToMove } from './analysis'
+import { isMistake, uciToMove } from './analysis'
 import type { Color, Eval, MoveReview } from './types'
 import { explain, inWords } from './words'
 
@@ -23,7 +23,7 @@ function pieces(list: string[], yours: boolean): string {
 interface Payoff { at: number; mate: boolean; gain: number; what: string }
 
 /** Primera jugada de `color` en la línea que da mate o deja una ventaja de piezas que ya no se pierde. */
-export function payoff(fen: string, line: string[], color: Color, user: boolean): Payoff | null {
+export function payoff(fen: string, line: string[], color: Color, user: boolean, settled = false): Payoff | null {
   const chess = new Chess(fen)
   const steps: { mine: boolean; loud: boolean; gain: number; took: string[]; gave: string[] }[] = []
   let gain = 0, took: string[] = [], gave: string[] = []
@@ -43,11 +43,14 @@ export function payoff(fen: string, line: string[], color: Color, user: boolean)
     if (chess.isCheckmate()) return mine ? { at: steps.length - 1, mate: true, gain: 99, what: '' } : null
   }
   // Una captura al final de la línea no cuenta: falta ver si la recuperan.
-  if (steps.at(-1)?.mine && steps.at(-1)?.loud && steps.length > 1) steps.pop()
+  if (!settled && steps.at(-1)?.mine && steps.at(-1)?.loud && steps.length > 1) steps.pop()
+  // Solo cuentan las posiciones en calma, no la mitad de un cambio.
+  const calm = steps.flatMap((s, i) => (steps[i + 1]?.loud ? [] : [{ ...s, i }]))
   let best: Payoff | null = null
-  steps.slice(0, 7).forEach((s, at) => {
-    const kept = Math.min(...steps.slice(at).map((x) => x.gain))
-    if (!s.mine || kept < 1 || kept <= (best?.gain ?? 0)) return
+  calm.forEach((s, k) => {
+    const kept = Math.min(...calm.slice(k).map((x) => x.gain))
+    const at = steps.slice(0, s.i + 1).findLastIndex((x) => x.mine && x.loud)
+    if (at < 0 || at > 6 || kept < 1 || kept <= (best?.gain ?? 0)) return
     // Los cambios parejos se cancelan: solo se nombra lo que de verdad se ganó.
     const lost = [...s.gave]
     const won = s.took.filter((p) => {
@@ -55,44 +58,61 @@ export function payoff(fen: string, line: string[], color: Color, user: boolean)
       if (same >= 0) lost.splice(same, 1)
       return same < 0
     })
-    if (won.length) best = { at, mate: false, gain: kept, what: pieces(won, !user) + (lost.length ? ` a cambio de ${pieces(lost, user)}` : '') }
+    if (won.length) best = { at, mate: false, gain: kept, what: pieces(won, !user) + (lost.length ? ` a cambio de ${pieces(lost, user)}`.replace(' de el ', ' del ') : '') }
   })
   return best
 }
 
-export interface Idea { text: string; line: string[]; done: string }
+/** Jugadas del mate que tenías y dejaste pasar; 0 si no había o sigue igual de cerca. */
+export function missedMate(m: MoveReview, before: Eval, after: Eval): number {
+  const sign = m.color === 'w' ? 1 : -1
+  const had = (before.mate ?? 0) * sign
+  const left = (after.mate ?? 0) * sign
+  if (had <= 0 || m.uci === m.bestUci || m.san.endsWith('#')) return 0
+  // Un mate lejano solo importa si perderlo fue un error; uno corto, también si se alargó.
+  return (left > 0 ? had <= 3 && left > had - 1 : had <= 5 || isMistake(m.cls)) ? had : 0
+}
+
+/** `text` corrige la jugada, `harm` dice qué le regala al rival y `why` qué consigue la mejor. */
+export interface Idea { text: string; harm: string; why: string; line: string[]; done: string }
 
 /** El porqué de un error tuyo y las jugadas que lo demuestran. */
 export function ideaOf(m: MoveReview, before: Eval, after: Eval): Idea | null {
-  if (!m.bestUci || !['imprecision', 'error', 'grave'].includes(m.cls)) return null
+  const mate = missedMate(m, before, after)
+  if (!m.bestUci || !(mate || m.cls === 'imprecision' || isMistake(m.cls))) return null
   const rival = m.color === 'w' ? 'b' : 'w'
   const played = [m.uci, ...after.pv]
   let good = payoff(m.before, before.pv, m.color, true)
   let bad = payoff(m.before, played, rival, false)
   // Solo explica el error lo que cambia entre tu jugada y la mejor.
   if (good && good.gain <= (payoff(m.before, played, m.color, true)?.gain ?? 0)) good = null
-  if (bad && bad.gain <= (payoff(m.before, before.pv, rival, false)?.gain ?? 0)) bad = null
-  const missed = good?.mate || m.motif === 'mate-perdido'
+  const anyway = payoff(m.before, before.pv, rival, false)
+  if (bad && bad.gain <= (anyway?.gain ?? 0)) bad = null
+  const missed = mate > 0 || !!good?.mate
   const allowed = bad?.mate || m.motif === 'mate-permitido'
 
   const best = inWords(m.before, m.bestUci)
   const turns = (good?.at ?? 0) / 2
+  const moves = mate || turns + 1
   const when = turns === 1 ? 'a la siguiente jugada' : `en ${turns} jugadas más`
   const harm = allowed ? 'Con esto tu rival puede darte jaque mate.' : bad ? `Con esto tu rival gana ${bad.what}.` : ''
-  const chance = good?.at === 0 ? `Podías ${best}${good.mate ? '' : ' y salir ganando'}.`
-    : good?.mate ? `Podías ${best}, y ${when} dar jaque mate.`
-    : missed ? `Podías ${best}, y así llegar al jaque mate.`
+  const chance = missed ? (moves === 1 ? `Pudiste ${best}.` : `Pudiste dar jaque mate en ${moves} jugadas. Empezaba por ${best}.`)
+    : good?.at === 0 ? `Podías ${best} y salir ganando.`
     : good ? `Podías ${best}, y ${when} ganar ${good.what}.` : `Era mejor ${best}.`
   const line = before.pv.slice(0, good ? good.at + 1 : missed ? 5 : 3)
   return {
-    text: harm || good || missed ? `${harm} ${chance}`.trim() : explain(m, true),
+    text: missed ? `${chance} ${harm}`.trim() : harm || good ? `${harm} ${chance}`.trim() : explain(m, true),
+    harm,
+    why: missed ? (moves === 1 ? '' : `Así das jaque mate en ${moves} jugadas.`)
+      : good ? (good.at ? `Así, ${when} ganas ${good.what}.` : `Así ganas ${good.what}.`)
+      : allowed ? 'Así evitas el jaque mate.' : bad ? (anyway ? 'Así pierdes menos.' : `Así no pierdes ${bad.what}.`) : '',
     // Siempre termina con una jugada tuya.
     line: line.length % 2 ? line : line.slice(0, -1),
     done: good?.mate ? '¡Jaque mate! Por eso era la mejor jugada.'
       : missed ? 'Así ibas directo al jaque mate.'
       : good ? `¡Ganaste ${good.what}! Por eso era la mejor jugada.`
       : allowed ? 'Así evitabas el jaque mate.'
-      : bad ? `Así no perdías ${bad.what}.`
+      : bad ? (anyway ? 'Así perdías menos.' : `Así no perdías ${bad.what}.`)
       : m.winBefore >= 65 ? 'Así seguías ganando.' : m.winBefore > 35 ? 'Así la partida seguía pareja.' : 'Así te defendías mejor.',
   }
 }

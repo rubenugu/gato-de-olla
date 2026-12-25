@@ -4,9 +4,10 @@ import { ask } from '../components/Ask'
 import { ARROW, Board } from '../components/Board'
 import { Says } from '../components/Cat'
 import { Icon } from '../components/Icon'
-import { uciToMove } from '../lib/analysis'
+import { playLine, uciToMove } from '../lib/analysis'
 import { play } from '../lib/sound'
 import { nextPuzzleElo, pickPuzzle, solverOf, themeNames, type Puzzle } from '../lib/tactics'
+import { payoff } from '../lib/idea'
 import { inWords } from '../lib/words'
 import { useStore } from '../store'
 
@@ -116,6 +117,9 @@ export function Puzzles() {
       return words
     }).join('; luego, ')
   }
+  const start = playLine(puzzle.fen, puzzle.moves.slice(0, 1)).fen
+  const prize = payoff(start, puzzle.moves.slice(1), me, true, true)
+  const why = !prize ? '' : prize.mate ? ` Así das jaque mate${prize.at ? ` en ${prize.at / 2 + 1} jugadas` : ''}.` : ` Así ganas ${prize.what}.`
   const last = wrong ?? puzzle.moves[step - 1]
   const finished = status === 'bien' || status === 'respuesta'
   const names = themeNames(puzzle)
@@ -125,7 +129,7 @@ export function Puzzles() {
       <div className="title"><h1>Táctica</h1><span>Tu nivel: <b>{settings.puzzleElo}</b>{change !== null && ` (${change >= 0 ? '+' : '−'}${Math.abs(change)})`}</span></div>
       <Says mood={status === 'bien' ? 'fascinada' : status === 'mal' ? 'confundida' : status === 'respuesta' ? 'nerd' : hint ? 'penosa' : 'contento'} watch={last?.slice(2, 4)}>
         {finished ? (
-          <><p>{status === 'bien' ? <b>¡Muy bien! Lo resolviste.</b> : <><b>La solución:</b> {line()}.</>}</p>
+          <><p>{status === 'bien' ? <><b>¡Muy bien! Lo resolviste.</b>{why}</> : <><b>La solución:</b> {line()}.{prize?.mate ? '' : why}</>}</p>
             {names.length > 0 && <p className="muted">Tema: {names.join(', ')}</p>}
             <a href={`https://lichess.org/training/${puzzle.id}`} target="_blank" rel="noreferrer">Ver en Lichess (nivel {puzzle.rating})</a></>
         ) : <p><b>{status === 'mal' ? 'Esa no es. Busca otra idea.' : `Juegan las ${me === 'w' ? 'blancas' : 'negras'}. Encuentra la jugada ganadora.`}</b></p>}

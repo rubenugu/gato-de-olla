@@ -9,6 +9,7 @@ import { engines } from '../lib/engine'
 import { play } from '../lib/sound'
 import { grade, isDue, pickLesson } from '../lib/srs'
 import type { Exercise, Motif } from '../lib/types'
+import { ideaOf } from '../lib/idea'
 import { inWords, rivalOf, shortDate } from '../lib/words'
 import { go } from '../router'
 import { useStore } from '../store'
@@ -52,14 +53,14 @@ export function Practice({ motif }: { motif?: string }) {
 }
 
 function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }) {
-  const { settings, saveExercise, earn, games } = useStore()
+  const { settings, saveExercise, earn, games, analyses } = useStore()
   const [queue, setQueue] = useState(initial)
   const [index, setIndex] = useState(0)
   const [status, setStatus] = useState<Status>('jugar')
   const [tries, setTries] = useState(0)
   const [hint, setHint] = useState(false)
   const [tried, setTried] = useState<string | null>(null)
-  const [message, setMessage] = useState('')
+  const [[message, detail], setMessage] = useState<[string, string?]>([''])
   const [score, setScore] = useState({ first: 0, beans: 0 })
 
   const ex = queue[index]
@@ -82,6 +83,11 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
   }
 
   const best = inWords(ex.fen, ex.bestUci)
+  const analysis = analyses.get(ex.gameId)
+  const review = analysis?.moves[ex.ply - 1]
+  /** El porqué sale del análisis de la partida, si sigue siendo el mismo. */
+  const ideaFor = (m = review, after = analysis?.evals[ex.ply]) =>
+    m && after && m.before === ex.fen && m.bestUci === ex.bestUci ? ideaOf(m, analysis!.evals[ex.ply - 1], after) : null
   const game = games.find((g) => g.id === ex.gameId)
   const sound = (s: 'bien' | 'mal') => settings.sound && play(s)
   const reward = (n: number) => {
@@ -89,10 +95,10 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
     setScore((s) => ({ ...s, beans: s.beans + n }))
   }
 
-  const succeed = (text: string) => {
+  const succeed = (text: string, why?: string) => {
     const clean = tries === 0 && !hint
     setStatus('bien')
-    setMessage(text)
+    setMessage([text, why])
     sound('bien')
     if (!repeat && tries === 0) saveExercise(grade(ex, clean))
     if (clean && !repeat) setScore((s) => ({ ...s, first: s.first + 1 }))
@@ -105,17 +111,18 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
     if (!repeat) setQueue((q) => [...q, ex])
     setTried(null)
     setStatus('respuesta')
-    setMessage(`Lo mejor era ${best}.`)
+    setMessage([`Lo mejor era ${best}.`, ideaFor()?.why])
   }
 
   const answer = async (uci: string) => {
     setTried(uci)
-    if (uci === ex.bestUci) return succeed('¡Muy bien! Es la mejor jugada.')
+    if (uci === ex.bestUci) return succeed('¡Muy bien! Es la mejor jugada.', ideaFor()?.why)
     const after = new Chess(ex.fen)
     after.move(uciToMove(uci))
     if (after.isCheckmate()) return succeed('Jaque mate.')
     setStatus('revisando')
     let good = false
+    let harm = uci === ex.playedUci ? ideaFor()?.harm : ''
     // La jugada que ya sabemos que fue un error no necesita revisión.
     if (uci !== ex.playedUci && !after.isGameOver()) {
       try {
@@ -124,6 +131,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
         if (lines[0]) {
           const white = winPercent(lines[0])
           good = ex.winBefore - (ex.color === 'w' ? white : 100 - white) < 5
+          harm = review && ideaFor({ ...review, uci, cls: 'grave', motif: undefined }, lines[0])?.harm
         }
       } catch {
         // Sin motor solo se acepta la jugada guardada.
@@ -133,7 +141,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
     if (!repeat && tries === 0) saveExercise(grade(ex, false))
     setTries(tries + 1)
     setStatus('casi')
-    setMessage(uci === ex.playedUci ? 'Eso fue lo que jugaste en la partida. Busca otra idea.' : 'Con esa jugada pierdes ventaja. Busca otra idea.')
+    setMessage([uci === ex.playedUci ? 'Eso fue lo que jugaste en la partida.' : 'Hay algo mejor.', `${harm || 'Con esto pierdes ventaja.'} Busca otra idea.`])
     sound('mal')
   }
 
@@ -157,7 +165,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
           <><p><b>Juegan las {ex.color === 'w' ? 'blancas' : 'negras'}. Encuentra la mejor jugada.</b></p>
             <p className="muted">{game ? `Contra ${rivalOf(game).name}, jugada ${Math.ceil(ex.ply / 2)}` : `Jugada ${Math.ceil(ex.ply / 2)}`}</p></>
         ) : status === 'revisando' ? <p>Revisando tu jugada…</p> : (
-          <><p><b>{message}</b></p>
+          <><p><b>{message}</b> {detail}</p>
             {done && <a href={`#/revision/${encodeURIComponent(ex.gameId)}`}>Ver la partida</a>}</>
         )}
       </Says>
