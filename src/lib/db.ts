@@ -27,7 +27,7 @@ interface Schema extends DBSchema {
 type Tx = IDBPTransaction<Schema, (StoreName | 'meta' | 'outbox')[], 'readwrite'>
 
 let db: Promise<IDBPDatabase<Schema>> | null = null
-const open = () =>
+const connect = () =>
   (db ??= openDB<Schema>('gato-de-olla', 2, {
     upgrade(d, from) {
       if (from < 1) {
@@ -41,6 +41,18 @@ const open = () =>
       d.createObjectStore('outbox', { keyPath: 'id' })
     },
   }))
+/** El navegador puede cerrar la conexión por su cuenta (app en segundo plano, poco espacio): si ya no sirve, se abre otra. */
+async function open() {
+  const current = connect()
+  try {
+    const d = await current
+    d.transaction('meta')
+    return d
+  } catch {
+    if (db === current) db = null
+    return connect()
+  }
+}
 const write = async () => (await open()).transaction([...STORES, 'meta', 'outbox'], 'readwrite') as Tx
 
 export const DEFAULT_SETTINGS: Settings = {
