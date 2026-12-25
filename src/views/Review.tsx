@@ -110,7 +110,7 @@ export function Review({ id }: { id: string }) {
         <div className="board-row">
           <EvalBar value={evalNow ? winPercent(evalNow) : 50} text={evalNow ? formatEval(evalNow) : ''} flipped={orientation === 'b'} />
           <Board
-            fen={fen} orientation={orientation} lastMove={last} arrows={arrows}
+            fen={fen} orientation={orientation} movable={game.userColor} lastMove={last} arrows={arrows}
             mark={move ? { square: move.uci.slice(2, 4), cls: move.cls } : undefined}
             onMove={(uci) => {
               setFrom(null)
