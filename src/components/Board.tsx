@@ -1,5 +1,5 @@
 import { Chess, type Square } from 'chess.js'
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { CLASS_INFO } from '../lib/analysis'
 import { blocked, pieceName, track } from '../lib/pieces'
 import type { Color, MoveClass } from '../lib/types'
@@ -63,13 +63,6 @@ export function Board({ fen, orientation, onMove, movable, lastMove, arrows = []
     const [x, y] = cell(sq)
     return `translate(${x * 100}%, ${y * 100}%)`
   }
-  /** Las marcas brotan de la pieza hacia afuera. */
-  const pop = (sq: string): CSSProperties => {
-    const [x, y] = cell(sq)
-    const [a, b] = cell(selected!)
-    return { animationDelay: `${Math.hypot(x - a, y - b) * 45}ms` }
-  }
-
   const tryMove = (from: string, to: string) => {
     const found = chess.moves({ square: from as Square, verbose: true }).filter((m) => m.to === to)
     if (!found.length) {
@@ -166,7 +159,7 @@ export function Board({ fen, orientation, onMove, movable, lastMove, arrows = []
         {light.map(([sq, cls]) => <i key={cls + sq} className={`sq ${cls}`} style={{ transform: place(sq) }} />)}
         {targets.filter((t) => !t.promotion || t.promotion === 'q').map((t) => (
           <i key={`t${selected}${t.to}`} className="sq" style={{ transform: place(t.to) }}>
-            <b className="pop" style={pop(t.to)}><b className={t.captured ? 'burst' : 'spot'} /></b></i>
+            <b className="pop"><b className={t.captured ? 'burst' : 'spot'} /></b></i>
         ))}
         <i className="sq over" />
         {pieces.map((p) => {
@@ -181,7 +174,7 @@ export function Board({ fen, orientation, onMove, movable, lastMove, arrows = []
         {arrows.map((a) => <Arrow key={a.uci} from={cell(a.uci.slice(0, 2))} to={cell(a.uci.slice(2, 4))} color={a.color} />)}
         {wall.map((sq) => (
           <i key={`x${selected}${sq}`} className="sq above" style={{ transform: place(sq) }}>
-            <b className="pop" style={pop(sq)}><Cross small={!!chess.get(sq as Square)} /></b></i>
+            <b className="pop"><Cross small={!!chess.get(sq as Square)} /></b></i>
         ))}
         {refused && <i key={`r${refused.n}`} className="sq above refused" style={{ transform: place(refused.to) }}><Cross /></i>}
         <div className="cells">
