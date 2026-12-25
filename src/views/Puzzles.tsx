@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ask } from '../components/Ask'
 import { ARROW, Board } from '../components/Board'
 import { Says } from '../components/Cat'
 import { Icon } from '../components/Icon'
@@ -99,7 +100,9 @@ export function Puzzles() {
       if (settings.sound) play('mover')
     }
   }
-  const reveal = () => {
+  const giveHint = async () => { if (await ask('¿Quieres una pista?', 'Ver pista')) setHint(true) }
+  const reveal = async () => {
+    if (!await ask('¿Te muestro la respuesta?', 'Ver respuesta')) return
     record(false)
     setWrong(null)
     setStatus('respuesta')
@@ -129,7 +132,7 @@ export function Puzzles() {
       </div>
       <div className="sheet">
         {(status === 'jugar' || status === 'rival') && (
-          <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint || status === 'rival'}><Icon name="foco" size={20} /> Pista</button>
+          <><button className="btn quiet" onClick={giveHint} disabled={hint || status === 'rival'}><Icon name="foco" size={20} /> Pista</button>
             <button className="btn quiet" disabled={status === 'rival'} onClick={reveal}>Ver respuesta</button></>
         )}
         {status === 'mal' && (

@@ -325,8 +325,8 @@ i.win { background: var(--verde); } i.draw { background: var(--oro); color: var(
 
 /* Celular: cada pantalla cabe entera. `--resto` es lo que ocupa todo menos el tablero. */
 @media (max-width: 959px) {
-  .app { --barra: calc(86px + env(safe-area-inset-bottom)); --aviso: 0px; display: flex; flex-direction: column; padding-bottom: 0; }
-  .app:has(.notice.job) { --aviso: 46px; }
+  .app { --barra: calc(86px + env(safe-area-inset-bottom)); --alto-aviso: 0px; display: flex; flex-direction: column; padding-bottom: 0; }
+  .app:has(.notice.job) { --alto-aviso: 46px; }
   .top { height: 48px; flex: none; }
   .tabs::after { content: ''; position: absolute; inset: 100% 0 auto; height: 50vh; background: var(--madera); }
   main { width: 100%; flex: 1; display: flex; flex-direction: column; padding: .25rem 1rem var(--barra); }
@@ -345,7 +345,7 @@ i.win { background: var(--verde); } i.draw { background: var(--oro); color: var(
   .evalbar { width: auto; height: 18px; } .evalbar i { inset: 0 auto 0 0; height: auto; width: var(--v); transition: width .3s; } .evalbar.flipped i { inset: 0 0 0 auto; }
   .evalbar span { font-size: .75rem; line-height: 18px; inset-inline: 10px; }
   .evalbar .on-white, .evalbar.flipped .on-black { inset-block: 0; text-align: left; } .evalbar .on-black, .evalbar.flipped .on-white { inset-block: 0; text-align: right; }
-  .board-col { width: 100%; max-width: max(230px, 100dvh - var(--resto) - var(--aviso) - env(safe-area-inset-bottom)); margin: 0 auto; }
+  .board-col { width: 100%; max-width: max(230px, 100dvh - var(--resto) - var(--alto-aviso) - env(safe-area-inset-bottom)); margin: 0 auto; }
   .v-jugar { --resto: 268px; } .v-revision { --resto: 326px; }
   .player { min-height: 30px; padding: 0 1rem; font-size: .95rem; } .v-revision .player { min-height: 26px; } .clock { font-size: 1rem; padding-block: .1rem; }
   .player b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .player-acc { white-space: nowrap; }
@@ -356,15 +356,19 @@ i.win { background: var(--verde); } i.draw { background: var(--oro); color: var(
   .review .says::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--tinta); clip-path: var(--corte-b); } .side > .row, .more { margin: 8px 1rem 0; }
   .more { margin-top: 2px; } .more summary { min-height: 38px; }
   .side .row { gap: .5rem; } .side .row .btn { min-height: 44px; }
-  .review .says { min-height: 76px; } .v-jugar .says .cat { width: 104px !important; height: 104px !important; }
+  .review .says { min-height: 76px; }
   .says { gap: .8rem; font-size: .95rem; line-height: 1.35; } .says .cat { width: 76px !important; height: 76px !important; }
+  /* Canela llena el espacio que queda sobre el tablero; `--zona` es lo demás, sin contar el tablero. */
+  .lesson { --zona: calc(176px - max(0px, 100vw - 592px)); } .v-jugar { --zona: 192px; } .v-revision { --zona: 226px; }
+  :is(.review, .lesson) .says .cat { --canela: clamp(88px, 100dvh - 100vw - var(--zona) - var(--alto-aviso) - env(safe-area-inset-bottom), 150px); width: var(--canela) !important; height: var(--canela) !important; margin: calc(var(--canela) * -.08); }
+  .v-revision .says .cat:has(.scene) { width: calc(var(--canela) * .84) !important; height: calc(var(--canela) * .84) !important; margin: 0; }
   .bubble { padding: .5rem .8rem; gap: .2rem; } .bubble h2 { font-size: 1.15rem; }
   .v-revision .says { font-size: .88rem; line-height: 1.3; } .lesson .bubble .muted { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .played { width: 100%; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 
   .lesson { width: 100%; flex: 1; display: flex; flex-direction: column; } .lesson .says { flex: 1; } .lesson-top, .lesson .title, .lesson-board, .sheet { flex: none; } .lesson .title { margin: 0; min-height: 40px; } .lesson .title h1 { font-size: 1.5rem; }
   .lesson-top { margin: 0; } .lesson .says { min-height: 92px; margin-bottom: 6px; }
-  .lesson-board { width: calc(100% + 2rem); position: relative; left: 50%; translate: -50%; margin: 0; max-width: max(230px, 100dvh - 274px - var(--aviso) - env(safe-area-inset-bottom)); min-width: 0; }
+  .lesson-board { width: calc(100% + 2rem); position: relative; left: 50%; translate: -50%; margin: 0; max-width: max(230px, 100dvh - 274px - var(--alto-aviso) - env(safe-area-inset-bottom)); min-width: 0; }
   .sheet { margin-top: 8px; }
 }
 @media (max-width: 719px) {
@@ -395,7 +399,7 @@ i.win { background: var(--verde); } i.draw { background: var(--oro); color: var(
 @media (max-width: 719px) and (max-height: 640px) {
   .app { --barra: calc(64px + env(safe-area-inset-bottom)); } .top { height: 42px; }
   .tabs { padding-top: 2px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); } .tabs a { padding: .2rem 0; gap: 0; font-size: .72rem; }
-  .v-jugar { --resto: 262px; } .v-revision { --resto: 330px; } .v-jugar .says .cat { width: 76px !important; height: 76px !important; } .lesson-board { max-width: max(230px, 100dvh - 268px - var(--aviso)); }
+  .v-jugar { --resto: 262px; } .v-revision { --resto: 330px; } .lesson-board { max-width: max(230px, 100dvh - 268px - var(--alto-aviso)); }
   .picado, .streak { display: none; } .stage { flex-basis: 90px; }
   .v-jugar .hero:not(.with-scene) .stage { display: none; } .v-jugar .hero:not(.with-scene) .sheet-paper { margin-top: 12px; flex: 1 0 auto; }
   .setup { gap: .3rem; } .player-acc span { display: none; }

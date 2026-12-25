@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { useMemo, useState } from 'react'
+import { ask } from '../components/Ask'
 import { ARROW, Board } from '../components/Board'
 import { Hero, Says } from '../components/Cat'
 import { Icon } from '../components/Icon'
@@ -98,7 +99,9 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
     if (clean && !repeat) setScore((s) => ({ ...s, first: s.first + 1 }))
     reward(clean ? 10 : 5)
   }
-  const reveal = () => {
+  const giveHint = async () => { if (await ask('¿Quieres una pista?', 'Ver pista')) setHint(true) }
+  const reveal = async () => {
+    if (!await ask('¿Te muestro la respuesta?', 'Ver respuesta')) return
     if (!repeat && tries === 0) saveExercise(grade(ex, false))
     if (!repeat) setQueue((q) => [...q, ex])
     setTried(null)
@@ -170,7 +173,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
       </div>
       <div className="sheet">
         {status === 'jugar' && (
-          <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint}><Icon name="foco" size={20} /> Pista</button>
+          <><button className="btn quiet" onClick={giveHint} disabled={hint}><Icon name="foco" size={20} /> Pista</button>
             <button className="btn quiet" onClick={reveal}>Ver respuesta</button></>
         )}
         {status === 'casi' && (
