@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ARROW, Board } from '../components/Board'
-import { Cat, Says } from '../components/Cat'
+import { Hero, Says } from '../components/Cat'
+import { Icon } from '../components/Icon'
 import { uciToMove } from '../lib/analysis'
 import { fromPgn } from '../lib/chesscom'
 import { engines } from '../lib/engine'
@@ -49,22 +50,23 @@ export function Play({ startFen }: { startFen?: string }) {
     }} />
   }
   return (
-    <div className="center-page">
-      <Cat mood="contento" size={240} rise={0.9} />
+    <Hero>
       <h1>Juega contra Canela</h1>
       {startFen && <div className="mini"><Board fen={startFen} orientation={color === 'b' ? 'b' : 'w'} /></div>}
-      <div className="panel stack setup">
+      <div className="stack setup">
         <label className="stack">Nivel {settings.playElo}, {roast(settings.playElo)}
           <input type="range" min={MIN_ELO} max={MAX_ELO} step={10} value={settings.playElo} onChange={(e) => updateSettings({ playElo: Number(e.target.value) })} />
         </label>
         <label className="check"><input type="checkbox" checked={settings.adaptive} onChange={(e) => updateSettings({ adaptive: e.target.checked })} /> Ajustar el nivel según mis resultados</label>
-        <label className="stack">Reloj
-          <select value={settings.clock} onChange={(e) => updateSettings({ clock: e.target.value })}>
-            {CLOCKS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-          </select></label>
-        <fieldset><legend>Tus piezas</legend>
+        <fieldset className="chips"><legend>Reloj</legend>
+          {CLOCKS.map(([v, label]) => (
+            <label key={v}><input type="radio" name="clock" checked={settings.clock === v} onChange={() => updateSettings({ clock: v })} /><span>{label}</span></label>
+          ))}
+        </fieldset>
+        <fieldset className="colors"><legend>Tus piezas</legend>
           {([['w', 'Blancas'], ['b', 'Negras'], ['azar', 'Al azar']] as const).map(([v, label]) => (
-            <label key={v} className="check"><input type="radio" name="color" checked={color === v} onChange={() => setColor(v)} /> {label}</label>
+            <label key={v}><input type="radio" name="color" checked={color === v} onChange={() => setColor(v)} />
+              <span>{v !== 'b' && <img src="./piezas/wK.webp" alt="" />}{v !== 'w' && <img src="./piezas/bK.webp" alt="" />}</span>{label}</label>
           ))}
         </fieldset>
         <button className="btn big" onClick={() => setMatch({
@@ -73,7 +75,7 @@ export function Play({ startFen }: { startFen?: string }) {
           color: color === 'azar' ? (Math.random() < 0.5 ? 'w' : 'b') : color,
         })}>Empezar partida</button>
       </div>
-    </div>
+    </Hero>
   )
 }
 
@@ -84,6 +86,8 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
   const [hint, setHint] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  // Al terminar se ve un momento la última jugada y luego la escena de Canela.
+  const [scene, setScene] = useState(false)
   const [savedId, setSavedId] = useState<string | null>(null)
   const finished = useRef(false)
   const chess = useMemo(() => build(match), [match])
@@ -211,6 +215,12 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
     void addGames([game]).then(() => setSavedId(game.id))
   }, [outcome, flagged, match, settings, updateSettings, addGames, earn])
 
+  useEffect(() => {
+    if (!outcome || outcome === 'draw') return
+    const timer = setTimeout(() => setScene(true), resigned ? 300 : 1600)
+    return () => clearTimeout(timer)
+  }, [outcome, resigned])
+
   const undo = () => {
     // Regresa hasta tu turno anterior.
     const n = myTurn ? 2 : 1
@@ -230,7 +240,27 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
   }
   const [hintFen, hintUci] = hint?.split('|') ?? []
   const canUndo = match.ucis.length >= (myTurn ? 2 : 1)
+  const title = outcome === 'win' ? '¡Le ganaste a Canela!' : outcome === 'draw' ? 'Quedaron tablas' : resigned ? 'Te rendiste' : 'Canela te ganó esta'
+  const turns = Math.ceil(history.length / 2)
+  const how = resigned ? '' : flagged ? `${flagged === match.color ? 'Se acabó tu tiempo' : 'Se le acabó el tiempo'}. ` : chess.isCheckmate() ? `Jaque mate en ${turns} ${turns === 1 ? 'jugada' : 'jugadas'}. ` : ''
+  const level = settings.adaptive && !match.helped && !match.startFen ? `Tu siguiente rival tendrá nivel ${settings.playElo}.` : 'El nivel se queda igual en esta partida.'
+  const after = (
+    <>
+      <button className="btn oro" onClick={onLeave}>Jugar otra</button>
+      {savedId && <button className="btn quiet" onClick={() => go('revision', savedId)}>{outcome === 'loss' ? 'Ver dónde se fue' : 'Revisar partida'}</button>}
+    </>
+  )
 
+  if (scene) {
+    return (
+      <Hero scene={outcome === 'win' ? 'ganas' : 'pierdes'} king={match.color} tone="noche">
+        <h1>{title}</h1>
+        <p role="status">{how}{level}</p>
+        <div className="row">{after}</div>
+        <button className="link" onClick={() => setScene(false)}>Ver el tablero</button>
+      </Hero>
+    )
+  }
   return (
     <div className="review">
       <div className="board-col">
@@ -241,23 +271,21 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
         />
         <div className="player"><b>{settings.username}</b>{timed && <Clock ms={remaining(match.color)} on={!over && myTurn} />}</div>
       </div>
-      <div className="side">
-        <Says mood={outcome === 'win' ? 'sorpresa' : over ? 'contento' : chess.inCheck() ? 'sorpresa' : myTurn ? 'contento' : 'pensando'} watch={match.ucis.at(-1)?.slice(2, 4)}>
+      <div className="side sheet-paper noche">
+        <Says mood={outcome === 'win' ? 'sorpresa' : over ? 'contento' : hint ? 'penosa' : chess.inCheck() ? 'sorpresa' : myTurn ? 'contento' : 'pensando'} watch={match.ucis.at(-1)?.slice(2, 4)}>
           {outcome ? (
-            <><h2>{outcome === 'win' ? 'Ganaste' : outcome === 'draw' ? 'Quedaron tablas' : resigned ? 'Te rendiste' : flagged ? 'Se acabó tu tiempo' : 'Canela ganó'}</h2>
-              <p>{settings.adaptive && !match.helped && !match.startFen ? `Tu siguiente rival tendrá nivel ${settings.playElo}.` : 'El nivel se queda igual en esta partida.'}</p></>
+            <><h2>{title}</h2><p>{how}{level}</p></>
           ) : error ? (
             <><p>{error}</p><button className="link" onClick={() => setAttempt(attempt + 1)}>Reintentar</button></>
           ) : <p>{myTurn ? (chess.inCheck() ? 'Estás en jaque.' : 'Te toca.') : 'Déjame pensar…'}</p>}
         </Says>
         <div className="row">
           {over ? (
-            <>{savedId && <button className="btn" onClick={() => go('revision', savedId)}>Revisar partida</button>}
-              <button className="btn quiet" onClick={onLeave}>Jugar otra</button></>
+            after
           ) : (
-            <><button className="btn quiet" disabled={!myTurn} onClick={askHint}>Pista</button>
+            <><button className="btn quiet" disabled={!myTurn} onClick={askHint}><Icon name="foco" size={20} /> Pista</button>
               {!timed && <button className="btn quiet" disabled={!canUndo} onClick={undo}>Deshacer</button>}
-              <button className="btn quiet" onClick={() => (match.ucis.length < 2 ? (localStorage.removeItem(KEY), onLeave()) : confirm('¿Rendirte en esta partida?') && setResigned(true))}>
+              <button className="btn dark" onClick={() => (match.ucis.length < 2 ? (localStorage.removeItem(KEY), onLeave()) : confirm('¿Rendirte en esta partida?') && setResigned(true))}>
                 {match.ucis.length < 2 ? 'Salir' : 'Rendirme'}</button></>
           )}
         </div>

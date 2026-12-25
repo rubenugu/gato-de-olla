@@ -1,8 +1,8 @@
 import { Chess } from 'chess.js'
-import { Lightbulb } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ARROW, Board } from '../components/Board'
 import { Says } from '../components/Cat'
+import { Icon } from '../components/Icon'
 import { uciToMove } from '../lib/analysis'
 import { formatSan } from '../lib/san'
 import { play } from '../lib/sound'
@@ -115,7 +115,7 @@ export function Puzzles() {
   return (
     <div className="lesson">
       <div className="title"><h1>Táctica</h1><span>Tu nivel: <b>{settings.puzzleElo}</b>{change !== null && ` (${change >= 0 ? '+' : '−'}${Math.abs(change)})`}</span></div>
-      <Says mood={status === 'bien' ? 'contento' : status === 'mal' ? 'triste' : 'pensando'} watch={last?.slice(2, 4)}>
+      <Says mood={status === 'bien' ? 'fascinada' : status === 'mal' ? 'confundida' : status === 'respuesta' ? 'nerd' : hint ? 'penosa' : 'contento'} watch={last?.slice(2, 4)}>
         <p><b>Juegan las {me === 'w' ? 'blancas' : 'negras'}. Encuentra la jugada ganadora.</b></p>
         {finished && names.length > 0 && <p className="muted">Tema: {names.join(', ')}</p>}
       </Says>
@@ -126,7 +126,7 @@ export function Puzzles() {
       </div>
       <div className={`sheet ${status === 'mal' ? 'casi' : status}`} role="status">
         {(status === 'jugar' || status === 'rival') && (
-          <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint || status === 'rival'}><Lightbulb size={20} aria-hidden="true" /> Pista</button>
+          <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint || status === 'rival'}><Icon name="foco" size={20} /> Pista</button>
             <button className="btn quiet" disabled={status === 'rival'} onClick={reveal}>Ver respuesta</button></>
         )}
         {status === 'mal' && (

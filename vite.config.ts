@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react'
 /** Escribe sw.js con la lista de archivos para abrir la app sin internet. */
 function offline(): Plugin {
   // El motor de 95 MB se guarda aparte y solo si lo eliges; las otras fuentes no se usan en español.
-  const skip = /stockfish-19-single|Copying|devanagari|vietnamese|icono-|sw\.js|\.map$/
+  const skip = /stockfish-19-single|Copying|devanagari|vietnamese|cyrillic|icono-|sw\.js|\.map$/
   return {
     name: 'offline', apply: 'build',
     closeBundle() {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Says } from '../components/Cat'
 import { DEPTHS } from '../lib/analysis'
 import { daysOf, DEFAULT_SETTINGS, deviceId, loadAll, type Snapshot } from '../lib/db'
 import { toCsv } from '../lib/patterns'
@@ -41,6 +42,7 @@ export function SettingsView() {
   return (
     <div className="settings">
       <h1>Ajustes</h1>
+      <Says mood="nerd"><p><b>Si no sabes qué mover, déjalo así. Ya viene afinado.</b></p></Says>
       <form className="panel stack" onSubmit={(e) => {
         e.preventDefault()
         if (confirm('Cambiar de usuario borra las partidas y ejercicios guardados, también en tus otros dispositivos si están sincronizados. ¿Continuar?')) void changeUser(name.trim())

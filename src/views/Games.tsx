@@ -25,7 +25,7 @@ export function Games() {
         <h1>Partidas</h1>
         <div className="row">
           <button className="btn quiet" onClick={() => setPasting(!pasting)}>Pegar PGN</button>
-          <button className="btn quiet" disabled={sync.status === 'loading'} onClick={() => syncGames()}>
+          <button className="btn oro" disabled={sync.status === 'loading'} onClick={() => syncGames()}>
             {sync.status === 'loading' ? sync.message : 'Actualizar'}
           </button>
         </div>
@@ -59,10 +59,9 @@ export function Games() {
               return (
                 <li key={g.id}>
                   <button onClick={() => go('revision', g.id)}>
-                    <span className={`result ${g.outcome}`}>{OUTCOME[g.outcome]}</span>
+                    <span className={`result ${g.outcome}`}><img src="./piezas/wK.webp" alt="" />{OUTCOME[g.outcome]}</span>
                     <span className="who"><b>{rival.name}{rival.rating ? ` (${rival.rating})` : ''}</b>
-                      <small>{g.opening}</small></span>
-                    <span className="when">{timeClassLabel(g.timeClass)}<small>{shortDate(g.endTime)}</small></span>
+                      <small>{g.opening}</small><small>{timeClassLabel(g.timeClass)}, {shortDate(g.endTime)}</small></span>
                     <span className="acc">{a ? <><b>{a.accuracy[g.userColor].toFixed(0)}%</b><small>precisión</small></> : <small>Sin analizar</small>}</span>
                   </button>
                 </li>

@@ -1,9 +1,9 @@
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ARROW, Board } from '../components/Board'
 import { Cat, Says, type Mood } from '../components/Cat'
 import { EvalGraph } from '../components/Charts'
+import { Icon } from '../components/Icon'
 import { CLASS_INFO, formatEval, isMistake, parseGame, playLine, winPercent } from '../lib/analysis'
 import { engines, type Line } from '../lib/engine'
 import { formatSan } from '../lib/san'
@@ -103,15 +103,15 @@ export function Review({ id }: { id: string }) {
         </div>
         {player(bottom, orientation)}
         <div className="controls">
-          <button className="icon" onClick={() => goTo(0)} aria-label="Ir al inicio"><ChevronFirst /></button>
-          <button className="icon" onClick={back} aria-label="Jugada anterior"><ChevronLeft /></button>
-          <button className="icon" onClick={() => goTo(ply + 1)} aria-label="Jugada siguiente"><ChevronRight /></button>
-          <button className="icon" onClick={() => goTo(total)} aria-label="Ir al final"><ChevronLast /></button>
-          <button className="icon" onClick={() => setFlipped(!flipped)} aria-label="Girar tablero"><ArrowUpDown /></button>
+          <button className="icon" onClick={() => goTo(0)} aria-label="Ir al inicio"><Icon name="ini" /></button>
+          <button className="icon" onClick={back} aria-label="Jugada anterior"><Icon name="ant" /></button>
+          <button className="icon" onClick={() => goTo(ply + 1)} aria-label="Jugada siguiente"><Icon name="seg" /></button>
+          <button className="icon" onClick={() => goTo(total)} aria-label="Ir al final"><Icon name="fin" /></button>
+          <button className="icon" onClick={() => setFlipped(!flipped)} aria-label="Girar tablero"><Icon name="girar" /></button>
         </div>
       </div>
 
-      <div className="side">
+      <div className="side sheet-paper noche">
         {variation.length > 0 ? (
           <Says mood="pensando" watch={last?.slice(2, 4)}>
             <p>Estás explorando: {branch.sans.map(san).join(' ')}</p>
@@ -119,7 +119,7 @@ export function Review({ id }: { id: string }) {
           </Says>
         ) : !analysis ? (
           <div className="invite">
-            <Cat mood={busy ? 'pensando' : 'contento'} size={170} />
+            <Cat mood={busy ? 'cargando' : 'contento'} size={busy ? 240 : 190} />
             {busy ? <p>Analizando. Mientras tanto puedes recorrer la partida.</p> : (
               <><p>{OUTCOME[game.outcome]}{game.ending ? ` (${game.ending})` : ''}. ¿Vemos en qué momento cambió la partida?</p>
                 <button className="btn" disabled={!!job && !job.auto} onClick={() => analyze([id])}>Analizar partida</button></>
@@ -177,10 +177,10 @@ export function Review({ id }: { id: string }) {
   )
 }
 
-/** Canela va contigo: le duelen tus errores graves y le sorprenden los del rival. */
+/** Canela va contigo: tus errores le dan asco o tristeza y los del rival le sorprenden. */
 function reaction(m: MoveReview, mine: boolean): Mood {
-  if (isMistake(m.cls)) return mine && m.cls === 'grave' ? 'triste' : 'sorpresa'
-  if (m.san.endsWith('#')) return mine ? 'contento' : 'triste'
+  if (isMistake(m.cls)) return !mine ? 'sorpresa' : m.cls === 'grave' ? 'ensalada' : 'triste'
+  if (m.san.endsWith('#')) return mine ? 'celebra' : 'triste'
   return m.cls === 'imprecision' ? 'pensando' : 'contento'
 }
 

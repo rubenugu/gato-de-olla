@@ -1,8 +1,8 @@
 import { Chess } from 'chess.js'
-import { Lightbulb, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ARROW, Board } from '../components/Board'
-import { Cat, Says } from '../components/Cat'
+import { Hero, Says } from '../components/Cat'
+import { Icon } from '../components/Icon'
 import { MOTIF_LABEL, uciToMove, winPercent } from '../lib/analysis'
 import { engines } from '../lib/engine'
 import { formatSan } from '../lib/san'
@@ -16,7 +16,7 @@ import { useStore } from '../store'
 type Status = 'jugar' | 'revisando' | 'bien' | 'casi' | 'respuesta'
 
 export function Practice({ motif }: { motif?: string }) {
-  const { exercises, analyses } = useStore()
+  const { exercises, analyses, settings } = useStore()
   const pool = motif ? exercises.filter((e) => e.motif === motif) : exercises
   const [lesson, setLesson] = useState<Exercise[] | null>(null)
   const due = pool.filter((e) => isDue(e)).length
@@ -26,8 +26,7 @@ export function Practice({ motif }: { motif?: string }) {
   const learned = pool.filter((e) => e.box >= 3).length
   const upcoming = pool.filter((e) => !isDue(e)).sort((a, b) => a.due - b.due)[0]
   return (
-    <div className="center-page">
-      <Cat mood={due ? 'contento' : 'dormido'} size={240} rise={due ? 0.9 : 0.3} />
+    <Hero mood={due ? 'contento' : 'dormido'}>
       <h1>{motif && MOTIF_LABEL[motif as Motif] ? MOTIF_LABEL[motif as Motif] : 'Practica con tus errores'}</h1>
       {due > 0 ? (
         <>
@@ -42,10 +41,13 @@ export function Practice({ motif }: { motif?: string }) {
           <button className="btn big" onClick={() => go('partidas')}>Elegir partidas</button>
         </>
       )}
-      <button className="btn quiet" onClick={() => go('tactica')}>Resolver problemas de táctica</button>
-      {pool.length > 0 && <p className="muted">{learned} de {pool.length} aprendidas</p>}
+      {pool.length > 0 && (
+        <div className="learned"><progress value={learned} max={pool.length} aria-label="Posiciones aprendidas" /><b>{learned} de {pool.length} aprendidas</b></div>
+      )}
+      <button className="tile oro" onClick={() => go('tactica')}>
+        <span><b>Problemas de táctica</b><small>Tu nivel: {settings.puzzleElo}</small></span><Icon name="sig" /></button>
       {motif && <a href="#/ejercicios">Ver todos los ejercicios</a>}
-    </div>
+    </Hero>
   )
 }
 
@@ -71,12 +73,11 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
 
   if (!ex) {
     return (
-      <div className="center-page">
-        <Cat mood="contento" rise={1} size={260} />
+      <Hero mood="celebra" tone="noche" party>
         <h1>Lección terminada</h1>
         <p>Acertaste {score.first} de {initial.length} al primer intento y ganaste {score.beans} granos.</p>
         <button className="btn big" onClick={onExit}>Continuar</button>
-      </div>
+      </Hero>
     )
   }
 
@@ -146,10 +147,10 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
   return (
     <div className="lesson">
       <div className="lesson-top">
-        <button className="icon" onClick={onExit} aria-label="Salir de la lección"><X /></button>
+        <button className="icon" onClick={onExit} aria-label="Salir de la lección"><Icon name="cerrar" /></button>
         <progress className="goal" value={index + (done ? 1 : 0)} max={queue.length} aria-label="Avance de la lección" />
       </div>
-      <Says mood={status === 'bien' ? 'contento' : status === 'casi' ? 'triste' : 'pensando'} watch={tried?.slice(2, 4)}>
+      <Says mood={status === 'bien' ? 'fascinada' : status === 'casi' ? 'confundida' : status === 'respuesta' ? 'nerd' : status === 'revisando' ? 'pensando' : hint ? 'penosa' : 'contento'} watch={tried?.slice(2, 4)}>
         <p><b>Juegan las {ex.color === 'w' ? 'blancas' : 'negras'}. Encuentra la mejor jugada.</b></p>
         <p className="muted">{game ? `De tu partida contra ${rivalOf(game).name}, jugada ${Math.ceil(ex.ply / 2)}` : `Jugada ${Math.ceil(ex.ply / 2)}`}</p>
       </Says>
@@ -163,7 +164,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
       </div>
       <div className={`sheet ${status}`} role="status">
         {status === 'jugar' && (
-          <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint}><Lightbulb size={20} aria-hidden="true" /> Pista</button>
+          <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint}><Icon name="foco" size={20} /> Pista</button>
             <button className="btn quiet" onClick={reveal}>Ver respuesta</button></>
         )}
         {status === 'revisando' && <p>Revisando tu jugada…</p>}

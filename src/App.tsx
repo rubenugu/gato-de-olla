@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, Coffee, House, List, Puzzle, Settings as Gear, Swords, X } from 'lucide-react'
+import { Bean, Icon } from './components/Icon'
 import { rivalOf } from './lib/words'
 import { useRoute } from './router'
 import { useStore } from './store'
@@ -12,8 +12,8 @@ import { Review } from './views/Review'
 import { SettingsView } from './views/Settings'
 
 const TABS = [
-  ['inicio', 'Inicio', House], ['partidas', 'Partidas', List], ['ejercicios', 'Ejercicios', Puzzle],
-  ['patrones', 'Patrones', ChartNoAxesColumn], ['jugar', 'Jugar', Swords],
+  ['inicio', 'Inicio', 'casa'], ['partidas', 'Partidas', 'lista'], ['ejercicios', 'Ejercicios', 'pieza'],
+  ['patrones', 'Patrones', 'barras'], ['jugar', 'Jugar', 'caballo'],
 ] as const
 
 export function App() {
@@ -21,15 +21,15 @@ export function App() {
   const { progress } = useStore()
   const active = view === 'revision' ? 'partidas' : view === 'tactica' ? 'ejercicios' : view
   return (
-    <div className="app">
+    <div className={`app v-${view}`}>
       <header className="top">
         <a href="#/inicio" className="brand">Gato de Olla</a>
-        <span className="beans" title="Granos de café ganados"><Coffee size={18} aria-hidden="true" /> {progress.beans} granos</span>
-        <a href="#/ajustes" className="gear" aria-label="Ajustes"><Gear size={22} /></a>
+        <span className="beans" title="Granos de café ganados"><Bean /> {progress.beans.toLocaleString('es-MX')}<span className="sr"> granos</span></span>
+        <a href="#/ajustes" className="gear" aria-label="Ajustes"><Icon name="engrane" size={24} /></a>
       </header>
       <nav className="tabs" aria-label="Secciones">
-        {TABS.map(([id, label, Icon]) => (
-          <a key={id} href={`#/${id}`} aria-current={active === id ? 'page' : undefined}><Icon size={24} aria-hidden="true" />{label}</a>
+        {TABS.map(([id, label, icon]) => (
+          <a key={id} href={`#/${id}`} aria-current={active === id ? 'page' : undefined}><Icon name={icon} />{label}</a>
         ))}
       </nav>
       <main>
@@ -59,7 +59,7 @@ function JobBanner() {
     <div className="notice job" role="status">
       <span>{text}</span>
       <progress value={fraction} max={1} aria-label={text} />
-      {job && <button className="icon" onClick={cancelJob} aria-label="Detener análisis"><X size={20} /></button>}
+      {job && <button className="icon" onClick={cancelJob} aria-label="Detener análisis"><Icon name="cerrar" size={18} /></button>}
     </div>
   )
 }

@@ -79,10 +79,10 @@ npm run build    # genera dist/
 | `src/lib/tactics.ts` | Selección y nivel de los problemas |
 | `src/lib/db.ts` | Guardado en IndexedDB y cola de cambios |
 | `src/lib/cloud.ts` | Sincronización con Supabase |
+| `src/lib/pieces.ts` | Seguimiento y bloqueos de las piezas del tablero |
+| `src/escenas/` | Dibujos animados de Canela en papel recortado |
 | `src/store.tsx` | Estado de la app |
-| `src/three/` | Canela y su jarrito en 3D |
 | `src/sw.js` | Uso sin internet |
-| `tools/` | Páginas que generan las imágenes de piezas, iconos y carteles; no se publican |
 
 ## Cómo se califica una jugada
 
