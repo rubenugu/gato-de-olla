@@ -236,6 +236,7 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
     setMatch((m) => ({ ...m, helped: true, ucis: m.ucis.slice(0, -n) }))
   }
   const askHint = async () => {
+    if (!await ask('¿Quieres una pista?', 'Ver pista') || finished.current) return
     setMatch((m) => ({ ...m, helped: true }))
     const fen = chess.fen()
     try {
