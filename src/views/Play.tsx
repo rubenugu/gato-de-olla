@@ -88,6 +88,7 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
   const [attempt, setAttempt] = useState(0)
   // Al terminar se ve un momento la última jugada y luego la escena de Canela.
   const [scene, setScene] = useState(false)
+  const [winScene] = useState<'ganas' | 'punito'>(() => (Math.random() < 0.5 ? 'ganas' : 'punito'))
   const [savedId, setSavedId] = useState<string | null>(null)
   const finished = useRef(false)
   const chess = useMemo(() => build(match), [match])
@@ -253,7 +254,7 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
 
   if (scene) {
     return (
-      <Hero scene={outcome === 'win' ? 'ganas' : 'pierdes'} king={match.color} tone="noche">
+      <Hero scene={outcome === 'win' ? winScene : 'pierdes'} king={match.color} tone="noche">
         <h1>{title}</h1>
         <p role="status">{how}{level}</p>
         <div className="row">{after}</div>

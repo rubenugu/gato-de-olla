@@ -43,3 +43,6 @@
 @keyframes p-dd{0.00%{transform:translateX(0)}14.00%{transform:translateX(3%)}24.00%{transform:translateX(0)}38.00%{transform:translateX(3%)}48.00%{transform:translateX(0)}100.00%{transform:translateX(0)}}
 @keyframes p-cab{0.00%{transform:translateY(0)}50.00%{transform:translateY(2.2%) rotate(2deg)}100.00%{transform:translateY(0)}}
 @keyframes p-ojos{0.00%{transform:scaleY(1)}60.00%{transform:scaleY(1)}61.80%{transform:scaleY(.08)}64.00%{transform:scaleY(1)}100.00%{transform:scaleY(1)}}
+@keyframes f-cam{0.00%{transform:rotate(0)}26.67%{transform:rotate(.9deg)}56.67%{transform:rotate(-.7deg)}80.00%{transform:rotate(.5deg)}100.00%{transform:rotate(0)}}
+@keyframes f-cab{0.00%{transform:rotate(0)}43.33%{transform:rotate(0)}50.00%{transform:rotate(3deg)}63.33%{transform:rotate(0)}100.00%{transform:rotate(0)}}
+@keyframes f-puno{0.00%{transform:scale(1)}33.33%{transform:translate(-6px,4px) scale(.88);animation-timing-function:cubic-bezier(.5,0,.9,.4)}41.67%{transform:translate(10px,-6px) scale(1.22)}53.33%{transform:scale(.98)}60.00%{transform:scale(1)}100.00%{transform:scale(1)}}

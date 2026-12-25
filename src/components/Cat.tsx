@@ -6,12 +6,13 @@ import ganas from '../escenas/ganas.html?raw'
 import nerd from '../escenas/nerd.html?raw'
 import penosa from '../escenas/penosa.html?raw'
 import pierdes from '../escenas/pierdes.html?raw'
+import punito from '../escenas/punito.html?raw'
 import type { Color } from '../lib/types'
 
 /** Dibujos con movimiento: el HTML y el recorte que se ve (x, y, ancho, alto). */
 const SCENES = {
   cargando: [cargando, 0, 62, 480, 480], ensalada: [ensalada, 65, 130, 372, 372], penosa: [penosa, 64, 160, 372, 372],
-  nerd: [nerd, 0, 15, 480, 400], ganas: [ganas, 0, 66, 800, 534], pierdes: [pierdes, 0, 110, 720, 650],
+  punito: [punito, 0, 70, 480, 530], nerd: [nerd, 0, 15, 480, 400], ganas: [ganas, 0, 66, 800, 534], pierdes: [pierdes, 0, 110, 720, 650],
 } as const
 type SceneName = keyof typeof SCENES
 
@@ -85,15 +86,21 @@ export function Says({ mood, watch, children }: { mood: Mood; watch?: string; ch
   )
 }
 
+const ENDINGS = {
+  ganas: 'Canela flota en su jarrito mientras la cocina se inunda de café, y dice: todo bien',
+  punito: 'Canela, enojada, se toma una selfie con el puño en alto',
+  pierdes: 'Canela tira a tu rey de la mesa a golpecitos',
+}
+
 /** Canela entre hojas y, abajo, una hoja de papel rasgado con el contenido. */
 export function Hero({ mood = 'contento', rise, tone = 'crema', party, scene, king, children }: {
-  mood?: Mood; rise?: number; tone?: 'crema' | 'noche'; party?: boolean; scene?: 'ganas' | 'pierdes'; king?: Color; children: React.ReactNode
+  mood?: Mood; rise?: number; tone?: 'crema' | 'noche'; party?: boolean; scene?: keyof typeof ENDINGS; king?: Color; children: React.ReactNode
 }) {
   return (
     <section className={`hero${scene ? ' with-scene' : ''}`}>
       {party && <div className="picado" />}
       <div className="stage">{scene
-        ? <Scene name={scene} king={king} label={scene === 'ganas' ? 'Canela flota en su jarrito mientras la cocina se inunda de café, y dice: todo bien' : 'Canela tira a tu rey de la mesa a golpecitos'} />
+        ? <Scene name={scene} king={king} label={ENDINGS[scene]} />
         : <Cat mood={mood} rise={rise} size={340} />}</div>
       <div className={`sheet-paper ${tone}`}>{children}</div>
     </section>
