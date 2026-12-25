@@ -1,10 +1,11 @@
 """Toma una muestra por nivel de la base de problemas de Lichess (CC0) y la deja en public/tactica.
 
 Se corre a mano, solo para renovar los problemas (Python 3.14 o posterior):
-    python scripts/muestra_tactica.py
+    python scripts/muestra_tactica.py [lichess_db_puzzle.csv.zst ya descargado]
 """
 import json
 import random
+import sys
 import urllib.request
 from compression import zstd
 from pathlib import Path
@@ -15,7 +16,8 @@ bands: dict[int, list] = {b: [] for b in range(MIN, MAX, STEP)}
 seen = dict.fromkeys(bands, 0)
 
 request = urllib.request.Request(URL, headers={"User-Agent": "muestra-tactica"})
-with urllib.request.urlopen(request) as res, zstd.open(res, "rt", encoding="utf-8") as lines:
+source = open(sys.argv[1], "rb") if len(sys.argv) > 1 else urllib.request.urlopen(request)
+with source as res, zstd.open(res, "rt", encoding="utf-8") as lines:
     next(lines)
     for line in lines:
         # PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
