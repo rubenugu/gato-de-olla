@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { isMistake, uciToMove } from './analysis'
+import { isMistake, uciToMove, winPercent } from './analysis'
 import type { Color, Eval, MoveReview } from './types'
 import { explain, inWords } from './words'
 
@@ -61,6 +61,29 @@ export function payoff(fen: string, line: string[], color: Color, user: boolean,
     if (won.length) best = { at, mate: false, gain: kept, what: pieces(won, !user) + (lost.length ? ` a cambio de ${pieces(lost, user)}`.replace(' de el ', ' del ') : '') }
   })
   return best
+}
+
+/** Por qué `uci` no resuelve el problema, sin contar la solución. `after` falta si la partida ya terminó. */
+export function whyNot(fen: string, uci: string, solution: string[], after?: Eval): string {
+  const chess = new Chess(fen)
+  const me = chess.turn()
+  const rival = me === 'w' ? 'b' : 'w'
+  chess.move(uciToMove(uci))
+  if (chess.isStalemate()) return 'Así tu rival se queda sin jugadas y es empate.'
+  if (chess.isDraw()) return 'Así la partida termina en empate.'
+  if (!after) return ''
+  const mate = (after.mate ?? 0) * (me === 'w' ? 1 : -1)
+  if (mate < 0) return 'Con esto tu rival puede darte jaque mate.'
+  if (mate > 0) return payoff(fen, solution, me, true, true)?.mate ? 'Así también llegas al jaque mate, pero hay uno más rápido.' : 'Así también ganas, pero hay algo mejor.'
+  const played = [uci, ...after.pv]
+  const bad = payoff(fen, played, rival, false)
+  if (bad && bad.gain > (payoff(fen, solution, rival, false, true)?.gain ?? 0)) return `Con esto tu rival gana ${bad.what}.`
+  const good = payoff(fen, played, me, true)
+  if (good) return `Así ganas ${good.what}, pero hay algo mejor.`
+  const win = me === 'w' ? winPercent(after) : 100 - winPercent(after)
+  if (win >= 65) return 'Sigues ganando, pero hay algo más fuerte.'
+  const end = win > 35 ? 'no consigues ventaja' : 'te quedas en desventaja'
+  return after.pv[0] ? `Tu rival puede ${inWords(chess.fen(), after.pv[0], false)} y ${end}.` : `Así ${end}.`
 }
 
 /** Jugadas del mate que tenías y dejaste pasar; 0 si no había o sigue igual de cerca. */

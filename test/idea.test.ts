@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ideaOf, missedMate, payoff } from '../src/lib/idea'
+import { ideaOf, missedMate, payoff, whyNot } from '../src/lib/idea'
 import type { Eval, MoveReview } from '../src/lib/types'
 
 const ev = (pv: string): Eval => ({ cp: 0, mate: null, depth: 16, pv: pv.split(' ') })
@@ -58,4 +58,18 @@ it('un cambio de damas a media línea no esconde lo que se ganó', () => {
   expect(payoff(f, line, 'b', false)).toMatchObject({ at: 0, gain: 3, what: 'tu caballo' })
   // Torre por alfil: se nombra lo que costó.
   expect(payoff('4k3/3r4/8/8/B7/8/8/4K3 w - - 0 1', ['a4d7', 'e8d7', 'e1e2'], 'w', true)).toMatchObject({ at: 0, gain: 2, what: 'la torre a cambio de tu alfil' })
+})
+
+it('en táctica dice por qué falló la jugada', () => {
+  const at = (pv: string, cp = 0, mate: number | null = null): Eval => ({ cp: mate === null ? cp : null, mate, depth: 14, pv: pv.split(' ') })
+  // La dama se deja tomar por la torre.
+  const q = '3rk3/8/8/8/8/8/3Q4/4K3 w - - 0 1'
+  expect(whyNot(q, 'd2d7', ['d2d8'], at('d8d7 e1e2 d7d6', -500))).toBe('Con esto tu rival gana tu dama.')
+  expect(whyNot(q, 'd2e2', ['d2d8'], at('e8f8 e2f2 f8g8', 0))).toBe('Tu rival puede mover su rey y no consigues ventaja.')
+  expect(whyNot(q, 'd2e2', ['d2d8'], at('e8f8', 0, -3))).toContain('puede darte jaque mate')
+  // Con las negras, el signo se invierte.
+  expect(whyNot('4k3/3q4/8/8/8/8/8/3RK3 b - - 0 1', 'd7e7', ['d7d1'], at('e1f1', 0, -4))).toBe('Así también ganas, pero hay algo mejor.')
+  const m = '7k/8/5K2/8/8/8/8/6Q1 w - - 0 1'
+  expect(whyNot(m, 'g1g2', ['g1g7'], at('h8h7', 0, 1))).toContain('uno más rápido')
+  expect(whyNot(m, 'g1g6', ['g1g7'])).toContain('es empate')
 })

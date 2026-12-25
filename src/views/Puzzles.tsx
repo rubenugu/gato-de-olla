@@ -5,9 +5,10 @@ import { ARROW, Board } from '../components/Board'
 import { Says } from '../components/Cat'
 import { Icon } from '../components/Icon'
 import { playLine, uciToMove } from '../lib/analysis'
+import { engines } from '../lib/engine'
 import { play } from '../lib/sound'
 import { nextPuzzleElo, pickPuzzle, solverOf, themeNames, type Puzzle } from '../lib/tactics'
-import { payoff } from '../lib/idea'
+import { payoff, whyNot } from '../lib/idea'
 import { inWords } from '../lib/words'
 import { useStore } from '../store'
 
@@ -18,6 +19,8 @@ export function Puzzles() {
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [step, setStep] = useState(0)
   const [wrong, setWrong] = useState<string | null>(null)
+  /** Por qué falló; null mientras se revisa. */
+  const [reason, setReason] = useState<string | null>(null)
   const [status, setStatus] = useState<Status>('rival')
   const [hint, setHint] = useState(false)
   const [change, setChange] = useState<number | null>(null)
@@ -55,13 +58,24 @@ export function Puzzles() {
     return () => clearTimeout(timer)
   }, [puzzle, status, step, settings.sound])
 
-  const fen = useMemo(() => {
-    if (!puzzle) return ''
-    const c = new Chess(puzzle.fen)
-    for (const u of puzzle.moves.slice(0, step)) c.move(uciToMove(u))
-    if (wrong) c.move(uciToMove(wrong))
-    return c.fen()
-  }, [puzzle, step, wrong])
+  const before = useMemo(() => (puzzle ? playLine(puzzle.fen, puzzle.moves, step).fen : ''), [puzzle, step])
+  const fen = useMemo(() => (wrong ? playLine(before, [wrong]).fen : before), [before, wrong])
+
+  useEffect(() => {
+    if (!puzzle || !wrong || status !== 'mal') return
+    const stop = new AbortController()
+    const tell = (text: string) => { if (!stop.signal.aborted) setReason(text) }
+    const solution = puzzle.moves.slice(step)
+    if (new Chess(fen).isGameOver()) tell(whyNot(before, wrong, solution))
+    else {
+      engines.getLive(settings.engine)
+        .then((e) => e.search(fen, { depth: 14, movetime: 3000, signal: stop.signal }))
+        .then(({ lines }) => tell(whyNot(before, wrong, solution, lines[0])))
+        // Sin motor se queda el aviso general.
+        .catch(() => tell(''))
+    }
+    return () => stop.abort()
+  }, [puzzle, step, wrong, status, before, fen, settings.engine])
 
   if (error) return <Says mood="triste"><p>{error}</p><button className="link" onClick={load}>Reintentar</button></Says>
   if (!puzzle) return null
@@ -82,6 +96,7 @@ export function Puzzles() {
     // Lichess acepta cualquier mate, aunque no sea el de la solución.
     if (uci !== best && !after.isCheckmate()) {
       setWrong(uci)
+      setReason(null)
       setStatus('mal')
       record(false)
       if (settings.sound) play('mal')
@@ -132,7 +147,8 @@ export function Puzzles() {
           <><p>{status === 'bien' ? <><b>¡Muy bien! Lo resolviste.</b>{why}</> : <><b>La solución:</b> {line()}.{prize?.mate ? '' : why}</>}</p>
             {names.length > 0 && <p className="muted">Tema: {names.join(', ')}</p>}
             <a href={`https://lichess.org/training/${puzzle.id}`} target="_blank" rel="noreferrer">Ver en Lichess (nivel {puzzle.rating})</a></>
-        ) : <p><b>{status === 'mal' ? 'Esa no es. Busca otra idea.' : `Juegan las ${me === 'w' ? 'blancas' : 'negras'}. Encuentra la jugada ganadora.`}</b></p>}
+        ) : status === 'mal' ? <p><b>Esa no es.</b> {reason === null ? 'Revisando por qué…' : `${reason} Busca otra idea.`}</p>
+          : <p><b>{`Juegan las ${me === 'w' ? 'blancas' : 'negras'}. Encuentra la jugada ganadora.`}</b></p>}
       </Says>
       <div className="lesson-board">
         <Board fen={fen} orientation={me} movable={me} lastMove={last} onMove={status === 'jugar' ? answer : undefined}
