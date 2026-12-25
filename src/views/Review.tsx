@@ -6,10 +6,11 @@ import { EvalGraph } from '../components/Charts'
 import { Icon } from '../components/Icon'
 import { CLASS_INFO, formatEval, isMistake, parseGame, playLine, winPercent } from '../lib/analysis'
 import { engines, type Line } from '../lib/engine'
+import { ideaOf } from '../lib/idea'
 import { isKey, playDelay } from '../lib/replay'
 import { formatSan } from '../lib/san'
 import type { MoveClass, MoveReview } from '../lib/types'
-import { explain, meOf, OUTCOME, rivalOf, shortDate } from '../lib/words'
+import { explain, inWords, meOf, OUTCOME, rivalOf, shortDate } from '../lib/words'
 import { go } from '../router'
 import { useStore } from '../store'
 
@@ -32,7 +33,11 @@ export function Review({ id }: { id: string }) {
   /** Jugada desde la que corre la reproducción; null en pausa. */
   const [from, setFrom] = useState<number | null>(null)
 
+  /** Al intentar la mejor jugada: cuántas van de esa línea, si la última falló y cuántos fallos van. */
+  const [trial, setTrial] = useState<{ step: number; wrong?: boolean; miss: number } | null>(null)
+
   const goTo = (p: number) => {
+    setTrial(null)
     setFrom(null)
     setVariation([])
     setPly(Math.max(0, Math.min(total, p)))
@@ -78,7 +83,18 @@ export function Review({ id }: { id: string }) {
 
   const baseFen = parsed ? (ply === 0 ? parsed.startFen : parsed.moves[ply - 1].after) : ''
   const branch = useMemo(() => (parsed ? playLine(baseFen, variation, 200) : null), [parsed, baseFen, variation])
-  const fen = branch?.fen ?? ''
+  const idea = useMemo(() => {
+    const m = analysis?.moves[ply - 1]
+    return m && m.color === game?.userColor ? ideaOf(m, analysis.evals[ply - 1], analysis.evals[ply]) : null
+  }, [analysis, ply, game])
+  const trying = trial && idea ? { ...trial, ...idea, fen: playLine(analysis!.moves[ply - 1].before, idea.line.slice(0, trial.step)).fen } : null
+  const replying = !!trying && trying.step % 2 === 1 && trying.step < trying.line.length
+  useEffect(() => {
+    if (!replying) return
+    const timer = setTimeout(() => setTrial((t) => t && { ...t, step: t.step + 1 }), 900)
+    return () => clearTimeout(timer)
+  }, [replying])
+  const fen = trying?.fen ?? branch?.fen ?? ''
   const lines = useLive(live, fen, settings.engine)
 
   if (!game || !parsed || !branch) {
@@ -88,12 +104,13 @@ export function Review({ id }: { id: string }) {
   const orientation = flipped ? (game.userColor === 'w' ? 'b' : 'w') : game.userColor
   const move = ply > 0 && !variation.length && from === null ? analysis?.moves[ply - 1] : undefined
   const mine = move?.color === game.userColor
-  const last = variation.length ? variation[variation.length - 1] : ply ? parsed.moves[ply - 1].from + parsed.moves[ply - 1].to : undefined
-  const evalNow = live && lines[0] ? lines[0] : variation.length ? undefined : analysis?.evals[ply]
+  const last = trying ? trying.line[trying.step - 1] ?? analysis!.moves[ply - 2]?.uci : variation.length ? variation[variation.length - 1] : ply ? parsed.moves[ply - 1].from + parsed.moves[ply - 1].to : undefined
+  const evalNow = live && lines[0] ? lines[0] : variation.length ? undefined : analysis?.evals[trying ? ply - 1 : ply]
   const san = (s: string) => formatSan(s, settings.notation)
   const busy = job?.gameId === id
   const running = from !== null
-  const arrows = live && lines[0]?.pv[0]
+  const todo = trying && !replying ? trying.line[trying.step] : undefined
+  const arrows = trying ? (todo ? [{ uci: todo, color: ARROW.mejor }] : []) : live && lines[0]?.pv[0]
     ? [{ uci: lines[0].pv[0], color: ARROW.motor }]
     : move && mine && move.bestUci && !['mejor', 'excelente'].includes(move.cls) ? [{ uci: move.bestUci, color: ARROW.mejor }] : []
 
@@ -110,10 +127,11 @@ export function Review({ id }: { id: string }) {
         {player(top, orientation === 'w' ? 'b' : 'w')}
         <div className="board-row">
           <EvalBar value={evalNow ? winPercent(evalNow) : 50} text={evalNow ? formatEval(evalNow) : ''} flipped={orientation === 'b'} />
-          <Board
+          <Board key={trial?.miss ?? 0}
             fen={fen} orientation={orientation} movable={game.userColor} lastMove={last} arrows={arrows}
-            mark={move && mine ? { square: move.uci.slice(2, 4), cls: move.cls } : undefined}
-            onMove={(uci) => {
+            mark={move && mine && !trying ? { square: move.uci.slice(2, 4), cls: move.cls } : undefined}
+            onMove={trying && !todo ? undefined : (uci) => {
+              if (trial) return setTrial(uci === todo ? { ...trial, step: trial.step + 1, wrong: false } : { ...trial, wrong: true, miss: trial.miss + 1 })
               setFrom(null)
               const next = parsed.moves[ply]
               if (!variation.length && next && next.from + next.to + (next.promotion ?? '') === uci) goTo(ply + 1)
@@ -122,15 +140,24 @@ export function Review({ id }: { id: string }) {
           />
         </div>
         {player(bottom, orientation)}
-        <div className="controls">
+        <div className="controls">{trying ? (
+          <button className="btn oro" onClick={() => setTrial(null)}><Icon name="ant" size={20} /> Volver a la revisión</button>
+        ) : <>
           <button className="btn quiet" onClick={back} disabled={!ply && !variation.length}><Icon name="ant" size={20} /> Anterior</button>
-          <button className="btn quiet" onClick={() => setFrom(null)} disabled={!running}><Icon name="pausa" size={20} /> Pausa</button>
+          {idea && move
+            ? <button className="btn quiet" onClick={() => setTrial({ step: 0, miss: 0 })}><Icon name="foco" size={20} /> Intentar</button>
+            : <button className="btn quiet" onClick={() => setFrom(null)} disabled={!running}><Icon name="pausa" size={20} /> Pausa</button>}
           <button className="btn oro" onClick={start} disabled={running || !total}><Icon name="seg" size={20} /> Play</button>
-        </div>
+        </>}</div>
       </div>
 
       <div className="side sheet-paper noche">
-        {variation.length > 0 ? (
+        {trying ? (
+          <Says mood={todo ? (trying.wrong ? 'confundida' : 'contento') : replying ? 'pensando' : 'fascinada'} watch={last?.slice(2, 4)}>
+            {todo ? <p>{trying.wrong ? 'Esa no es, sigue la flecha. ' : trying.step ? `Tu rival decidió ${inWords(playLine(analysis!.moves[ply - 1].before, trying.line.slice(0, trying.step - 1)).fen, last!, false)}. ` : ''}<b>Ahora tú: {inWords(fen, todo)}.</b></p>
+              : <p>{replying ? 'Bien. Mira qué responde tu rival…' : <b>{trying.done}</b>}</p>}
+          </Says>
+        ) : variation.length > 0 ? (
           <Says mood="pensando" watch={last?.slice(2, 4)}>
             <p>Estás explorando otra idea.</p>
             <button className="link" onClick={() => setVariation([])}>Volver a la partida</button>
@@ -148,7 +175,7 @@ export function Review({ id }: { id: string }) {
           </Says>
         ) : move ? (
           <Says watch={last?.slice(2, 4)} mood={reaction(move, mine)}>
-            <p>{explain(move, mine)}</p>
+            <p>{(mine && idea?.text) || explain(move, mine)}</p>
           </Says>
         ) : (
           <Says mood="contento">

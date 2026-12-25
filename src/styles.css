@@ -253,7 +253,7 @@ em { font-style: normal; font-weight: 800; }
 .clock { margin-left: auto; min-width: 5.2rem; padding: .3rem .6rem; text-align: center; font-weight: 800; font-size: 1.15rem; line-height: 1.2; font-variant-numeric: tabular-nums; background: #6f2c1d; color: var(--crema); clip-path: var(--corte-a); }
 .clock.on { background: var(--oro); color: var(--tinta); }
 .clock.on.low { background: #9c1c17; color: var(--crema); }
-.controls { display: flex; justify-content: center; gap: .6rem; margin-top: .5rem; } .controls .btn { flex: 1; max-width: 190px; padding-inline: .5rem; }
+.controls { display: flex; justify-content: center; gap: .6rem; margin-top: .5rem; } .controls .btn { flex: 1; max-width: 190px; padding-inline: .5rem; } .controls .btn:only-child { max-width: none; }
 .more > :not(summary) { margin-top: .9rem; } .more summary { display: flex; align-items: center; gap: .4rem; min-height: 44px; font-weight: 800; cursor: pointer; list-style: none; } .more summary::-webkit-details-marker { display: none; } .more[open] summary .icono { rotate: 180deg; }
 .side { display: grid; gap: .9rem; align-content: start; min-width: 0; margin-inline: -1rem; flex: 1; }
 .side .says { margin: 0; min-height: 132px; }
