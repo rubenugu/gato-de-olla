@@ -10,9 +10,9 @@ it('acelera poco a poco si la parada está lejos y frena al llegar', () => {
   expect(playDelay(0, 1)).toBe(1000)
 })
 
-it('se detiene en tus errores y en los graves del rival', () => {
+it('se detiene solo en tus errores', () => {
   expect(isKey({ color: 'w', cls: 'error' }, 'w')).toBe(true)
   expect(isKey({ color: 'b', cls: 'error' }, 'w')).toBe(false)
-  expect(isKey({ color: 'b', cls: 'grave' }, 'w')).toBe(true)
+  expect(isKey({ color: 'b', cls: 'grave' }, 'w')).toBe(false)
   expect(isKey({ color: 'w', cls: 'imprecision' }, 'w')).toBe(false)
 })

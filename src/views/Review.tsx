@@ -87,6 +87,7 @@ export function Review({ id }: { id: string }) {
 
   const orientation = flipped ? (game.userColor === 'w' ? 'b' : 'w') : game.userColor
   const move = ply > 0 && !variation.length && from === null ? analysis?.moves[ply - 1] : undefined
+  const mine = move?.color === game.userColor
   const last = variation.length ? variation[variation.length - 1] : ply ? parsed.moves[ply - 1].from + parsed.moves[ply - 1].to : undefined
   const evalNow = live && lines[0] ? lines[0] : variation.length ? undefined : analysis?.evals[ply]
   const san = (s: string) => formatSan(s, settings.notation)
@@ -94,7 +95,7 @@ export function Review({ id }: { id: string }) {
   const running = from !== null
   const arrows = live && lines[0]?.pv[0]
     ? [{ uci: lines[0].pv[0], color: ARROW.motor }]
-    : move && move.bestUci && !['mejor', 'excelente'].includes(move.cls) ? [{ uci: move.bestUci, color: ARROW.mejor }] : []
+    : move && mine && move.bestUci && !['mejor', 'excelente'].includes(move.cls) ? [{ uci: move.bestUci, color: ARROW.mejor }] : []
 
   const top = orientation === 'w' ? game.black : game.white
   const bottom = orientation === 'w' ? game.white : game.black
@@ -111,7 +112,7 @@ export function Review({ id }: { id: string }) {
           <EvalBar value={evalNow ? winPercent(evalNow) : 50} text={evalNow ? formatEval(evalNow) : ''} flipped={orientation === 'b'} />
           <Board
             fen={fen} orientation={orientation} movable={game.userColor} lastMove={last} arrows={arrows}
-            mark={move ? { square: move.uci.slice(2, 4), cls: move.cls } : undefined}
+            mark={move && mine ? { square: move.uci.slice(2, 4), cls: move.cls } : undefined}
             onMove={(uci) => {
               setFrom(null)
               const next = parsed.moves[ply]
@@ -131,12 +132,12 @@ export function Review({ id }: { id: string }) {
       <div className="side sheet-paper noche">
         {variation.length > 0 ? (
           <Says mood="pensando" watch={last?.slice(2, 4)}>
-            <p>Estás explorando: {branch.sans.map(san).join(' ')}</p>
+            <p>Estás explorando otra idea.</p>
             <button className="link" onClick={() => setVariation([])}>Volver a la partida</button>
           </Says>
         ) : running ? (
           <Says mood="contento" watch={last?.slice(2, 4)}>
-            <p>{ply ? <><b>{Math.ceil(ply / 2)}. {san(parsed.moves[ply - 1].san)}</b> {analysis ? 'Me detengo en lo importante.' : ''}</> : 'Aquí vamos.'}</p>
+            <p>{analysis ? 'Aquí vamos. Me detengo donde pudiste jugar mejor.' : 'Aquí vamos.'}</p>
           </Says>
         ) : !analysis ? (
           <Says mood={busy ? 'cargando' : 'contento'}>
@@ -146,9 +147,8 @@ export function Review({ id }: { id: string }) {
             )}
           </Says>
         ) : move ? (
-          <Says watch={last?.slice(2, 4)} mood={reaction(move, move.color === game.userColor)}>
-            <p>{explain(move, move.color === game.userColor, settings.notation)}</p>
-            {isMistake(move.cls) && move.bestLine.length > 1 && <p className="line">Seguía: {move.bestLine.map(san).join(' ')}</p>}
+          <Says watch={last?.slice(2, 4)} mood={reaction(move, mine)}>
+            <p>{explain(move, mine)}</p>
           </Says>
         ) : (
           <Says mood="contento">
@@ -184,7 +184,7 @@ export function Review({ id }: { id: string }) {
                 const m = parsed.moves[k]
                 if (!m) return <span key={k} />
                 const cls = analysis?.moves[k].cls
-                const show = cls && !['mejor', 'excelente', 'buena'].includes(cls)
+                const show = cls && m.color === game.userColor && !['mejor', 'excelente', 'buena'].includes(cls)
                 return (
                   <button key={k} aria-current={ply === k + 1 ? 'step' : undefined} onClick={() => goTo(k + 1)}>
                     {san(m.san)}{show && <em className={cls} title={CLASS_INFO[cls].label}>{CLASS_INFO[cls].mark}</em>}
@@ -203,10 +203,11 @@ export function Review({ id }: { id: string }) {
 /** En la computadora hay lugar para los detalles; en el celular se abren aparte. */
 const wide = matchMedia('(min-width: 960px)').matches
 
-/** Canela va contigo: tus errores le dan asco o tristeza y los del rival le sorprenden. */
+/** Canela va contigo: tus errores le dan asco o tristeza. */
 function reaction(m: MoveReview, mine: boolean): Mood {
-  if (isMistake(m.cls)) return !mine ? 'sorpresa' : m.cls === 'grave' ? 'ensalada' : 'triste'
   if (m.san.endsWith('#')) return mine ? 'celebra' : 'triste'
+  if (!mine) return 'contento'
+  if (isMistake(m.cls)) return m.cls === 'grave' ? 'ensalada' : 'triste'
   return m.cls === 'imprecision' ? 'pensando' : 'contento'
 }
 

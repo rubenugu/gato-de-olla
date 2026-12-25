@@ -6,11 +6,10 @@ import { Hero, Says } from '../components/Cat'
 import { Icon } from '../components/Icon'
 import { MOTIF_LABEL, uciToMove, winPercent } from '../lib/analysis'
 import { engines } from '../lib/engine'
-import { formatSan } from '../lib/san'
 import { play } from '../lib/sound'
 import { grade, isDue, pickLesson } from '../lib/srs'
 import type { Exercise, Motif } from '../lib/types'
-import { rivalOf, shortDate } from '../lib/words'
+import { inWords, rivalOf, shortDate } from '../lib/words'
 import { go } from '../router'
 import { useStore } from '../store'
 
@@ -82,7 +81,7 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
     )
   }
 
-  const san = (s: string) => formatSan(s, settings.notation)
+  const best = inWords(ex.fen, ex.bestUci)
   const game = games.find((g) => g.id === ex.gameId)
   const sound = (s: 'bien' | 'mal') => settings.sound && play(s)
   const reward = (n: number) => {
@@ -106,14 +105,14 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
     if (!repeat) setQueue((q) => [...q, ex])
     setTried(null)
     setStatus('respuesta')
-    setMessage(`La mejor jugada era ${san(ex.bestSan)}.`)
+    setMessage(`Lo mejor era ${best}.`)
   }
 
   const answer = async (uci: string) => {
     setTried(uci)
-    if (uci === ex.bestUci) return succeed(`${san(ex.bestSan)} es la mejor jugada.`)
+    if (uci === ex.bestUci) return succeed('¡Muy bien! Es la mejor jugada.')
     const after = new Chess(ex.fen)
-    const played = after.move(uciToMove(uci)).san
+    after.move(uciToMove(uci))
     if (after.isCheckmate()) return succeed('Jaque mate.')
     setStatus('revisando')
     let good = false
@@ -130,11 +129,11 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
         // Sin motor solo se acepta la jugada guardada.
       }
     }
-    if (good) return succeed(`${san(played)} también es buena. Stockfish prefería ${san(ex.bestSan)}.`)
+    if (good) return succeed(`También es buena. Yo prefería ${best}.`)
     if (!repeat && tries === 0) saveExercise(grade(ex, false))
     setTries(tries + 1)
     setStatus('casi')
-    setMessage(uci === ex.playedUci ? `${san(played)} fue lo que jugaste en la partida. Busca otra idea.` : `Después de ${san(played)} pierdes ventaja. Busca otra idea.`)
+    setMessage(uci === ex.playedUci ? 'Eso fue lo que jugaste en la partida. Busca otra idea.' : 'Con esa jugada pierdes ventaja. Busca otra idea.')
     sound('mal')
   }
 
@@ -159,7 +158,6 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
             <p className="muted">{game ? `Contra ${rivalOf(game).name}, jugada ${Math.ceil(ex.ply / 2)}` : `Jugada ${Math.ceil(ex.ply / 2)}`}</p></>
         ) : status === 'revisando' ? <p>Revisando tu jugada…</p> : (
           <><p><b>{message}</b></p>
-            {done && ex.bestLine.length > 1 && <p>Continuación: {ex.bestLine.map(san).join(' ')}</p>}
             {done && <a href={`#/revision/${encodeURIComponent(ex.gameId)}`}>Ver la partida</a>}</>
         )}
       </Says>
