@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ask } from '../components/Ask'
 import { Says } from '../components/Cat'
 import { DEPTHS } from '../lib/analysis'
 import { daysOf, DEFAULT_SETTINGS, deviceId, loadAll, type Snapshot } from '../lib/db'
@@ -28,7 +29,7 @@ export function SettingsView() {
       if (s.progress?.byDay) s.days = daysOf(s.progress, await deviceId())
       s.puzzles ??= []
       if (![s.games, s.analyses, s.exercises, s.months, s.days, s.puzzles].every(Array.isArray)) throw new Error()
-      if (!confirm('Esto reemplaza tus partidas y ejercicios actuales, también en tus otros dispositivos si están sincronizados. ¿Continuar?')) return
+      if (!await ask('Esto reemplaza tus partidas y ejercicios actuales, también en tus otros dispositivos si están sincronizados.', 'Restaurar')) return
       await restore({ ...s, settings: { ...DEFAULT_SETTINGS, ...s.settings } })
       setName(s.settings?.username ?? DEFAULT_SETTINGS.username)
       setMessage('Respaldo restaurado.')
@@ -43,9 +44,9 @@ export function SettingsView() {
     <div className="settings">
       <h1>Ajustes</h1>
       <Says mood="nerd"><p><b>Si no sabes qué mover, déjalo así. Ya viene afinado.</b></p></Says>
-      <form className="panel stack" onSubmit={(e) => {
+      <form className="panel stack" onSubmit={async (e) => {
         e.preventDefault()
-        if (confirm('Cambiar de usuario borra las partidas y ejercicios guardados, también en tus otros dispositivos si están sincronizados. ¿Continuar?')) void changeUser(name.trim())
+        if (await ask('Cambiar de usuario borra las partidas y ejercicios guardados, también en tus otros dispositivos si están sincronizados.', 'Cambiar')) void changeUser(name.trim())
       }}>
         <label className="stack">Usuario de chess.com
           <input value={name} onChange={(e) => setName(e.target.value)} autoCapitalize="none" spellCheck={false} /></label>
@@ -83,7 +84,7 @@ export function SettingsView() {
           <button className="btn quiet" disabled={!reviewed.length} onClick={() => download('jugadas.csv', toCsv(reviewed), 'text/csv')}>Exportar jugadas a CSV</button>
         </div>
         {message && <p role="status">{message}</p>}
-        <button className="link danger" disabled={!!job} onClick={() => confirm('Se borran las partidas, análisis y ejercicios, también en tus otros dispositivos si están sincronizados. ¿Continuar?') && wipe()}>Borrar partidas y análisis</button>
+        <button className="link danger" disabled={!!job} onClick={async () => { if (await ask('Se borran las partidas, análisis y ejercicios, también en tus otros dispositivos si están sincronizados.', 'Borrar')) void wipe() }}>Borrar partidas y análisis</button>
       </div>
       <p className="muted">Motor: Stockfish 19, con licencia <a href="./engine/Copying.txt">GPL-3.0</a> (<a href="https://github.com/nmrugg/stockfish.js">código fuente</a>). Esta app no está afiliada a chess.com.</p>
     </div>
@@ -116,8 +117,9 @@ function CloudPanel() {
     )
   }
   return (
-    <form className="panel stack" onSubmit={(e) => {
+    <form className="panel stack" noValidate onSubmit={(e) => {
       e.preventDefault()
+      if (![url, key, email, password].every((x) => x.trim())) return setError('Llena los cuatro campos para conectar.')
       setBusy(true)
       setError('')
       connect(url, key, email, password).catch((x: Error) => setError(x.message)).finally(() => setBusy(false))

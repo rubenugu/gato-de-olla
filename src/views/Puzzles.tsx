@@ -116,28 +116,28 @@ export function Puzzles() {
     <div className="lesson">
       <div className="title"><h1>Táctica</h1><span>Tu nivel: <b>{settings.puzzleElo}</b>{change !== null && ` (${change >= 0 ? '+' : '−'}${Math.abs(change)})`}</span></div>
       <Says mood={status === 'bien' ? 'fascinada' : status === 'mal' ? 'confundida' : status === 'respuesta' ? 'nerd' : hint ? 'penosa' : 'contento'} watch={last?.slice(2, 4)}>
-        <p><b>Juegan las {me === 'w' ? 'blancas' : 'negras'}. Encuentra la jugada ganadora.</b></p>
-        {finished && names.length > 0 && <p className="muted">Tema: {names.join(', ')}</p>}
+        {finished ? (
+          <><p><b>{status === 'bien' ? 'Resuelto.' : 'La solución:'}</b> {line()}</p>
+            {names.length > 0 && <p className="muted">Tema: {names.join(', ')}</p>}
+            <a href={`https://lichess.org/training/${puzzle.id}`} target="_blank" rel="noreferrer">Ver en Lichess (nivel {puzzle.rating})</a></>
+        ) : <p><b>{status === 'mal' ? 'Esa no es. Busca otra idea.' : `Juegan las ${me === 'w' ? 'blancas' : 'negras'}. Encuentra la jugada ganadora.`}</b></p>}
       </Says>
       <div className="lesson-board">
         <Board fen={fen} orientation={me} movable={me} lastMove={last} onMove={status === 'jugar' ? answer : undefined}
           hint={hint && status === 'jugar' ? best.slice(0, 2) : undefined}
           arrows={status === 'respuesta' && best ? [{ uci: best, color: ARROW.mejor }] : []} />
       </div>
-      <div className={`sheet ${status === 'mal' ? 'casi' : status}`} role="status">
+      <div className="sheet">
         {(status === 'jugar' || status === 'rival') && (
           <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint || status === 'rival'}><Icon name="foco" size={20} /> Pista</button>
             <button className="btn quiet" disabled={status === 'rival'} onClick={reveal}>Ver respuesta</button></>
         )}
         {status === 'mal' && (
-          <><p>Esa no es. Busca otra idea.</p><div className="row">
-            <button className="btn quiet" onClick={reveal}>Ver respuesta</button>
-            <button className="btn" onClick={() => { setWrong(null); setStatus('jugar') }}>Intentar otra vez</button></div></>
+          <><button className="btn quiet" onClick={reveal}>Ver respuesta</button>
+            <button className="btn" onClick={() => { setWrong(null); setStatus('jugar') }}>Intentar otra vez</button></>
         )}
         {finished && (
-          <><div><p><b>{status === 'bien' ? 'Resuelto.' : 'La solución:'}</b> {line()}</p>
-            <a href={`https://lichess.org/training/${puzzle.id}`} target="_blank" rel="noreferrer">Ver en Lichess (nivel {puzzle.rating})</a></div>
-            <button className="btn" autoFocus onClick={load}>Siguiente</button></>
+          <button className="btn" autoFocus onClick={load}>Siguiente</button>
         )}
       </div>
     </div>

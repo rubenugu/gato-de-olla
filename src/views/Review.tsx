@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ARROW, Board } from '../components/Board'
-import { Cat, Says, type Mood } from '../components/Cat'
+import { Says, type Mood } from '../components/Cat'
 import { EvalGraph } from '../components/Charts'
 import { Icon } from '../components/Icon'
 import { CLASS_INFO, formatEval, isMistake, parseGame, playLine, winPercent } from '../lib/analysis'
@@ -82,7 +82,7 @@ export function Review({ id }: { id: string }) {
   const bottom = orientation === 'w' ? game.white : game.black
   const player = (p: typeof top, color: 'w' | 'b') => (
     <div className="player"><b>{p.name}</b> {p.rating && <span>{p.rating}</span>}
-      {analysis && <span className="player-acc">{analysis.accuracy[color].toFixed(0)}% de precisión</span>}</div>
+      {analysis && <span className="player-acc">{analysis.accuracy[color].toFixed(0)}%<span> de precisión</span></span>}</div>
   )
 
   return (
@@ -108,6 +108,7 @@ export function Review({ id }: { id: string }) {
           <button className="icon" onClick={() => goTo(ply + 1)} aria-label="Jugada siguiente"><Icon name="seg" /></button>
           <button className="icon" onClick={() => goTo(total)} aria-label="Ir al final"><Icon name="fin" /></button>
           <button className="icon" onClick={() => setFlipped(!flipped)} aria-label="Girar tablero"><Icon name="girar" /></button>
+          {nextMistake && <button className="btn oro" onClick={() => goTo(nextMistake.ply)}>Siguiente error</button>}
         </div>
       </div>
 
@@ -118,13 +119,12 @@ export function Review({ id }: { id: string }) {
             <button className="link" onClick={() => setVariation([])}>Volver a la partida</button>
           </Says>
         ) : !analysis ? (
-          <div className="invite">
-            <Cat mood={busy ? 'cargando' : 'contento'} size={busy ? 240 : 190} />
+          <Says mood={busy ? 'cargando' : 'contento'}>
             {busy ? <p>Analizando. Mientras tanto puedes recorrer la partida.</p> : (
               <><p>{OUTCOME[game.outcome]}{game.ending ? ` (${game.ending})` : ''}. ¿Vemos en qué momento cambió la partida?</p>
                 <button className="btn" disabled={!!job && !job.auto} onClick={() => analyze([id])}>Analizar partida</button></>
             )}
-          </div>
+          </Says>
         ) : move ? (
           <Says watch={last?.slice(2, 4)} mood={reaction(move, move.color === game.userColor)}>
             <p>{explain(move, move.color === game.userColor, settings.notation)}</p>
@@ -137,7 +137,6 @@ export function Review({ id }: { id: string }) {
         )}
 
         <div className="row">
-          {nextMistake && <button className="btn" onClick={() => goTo(nextMistake.ply)}>Ir a mi siguiente error</button>}
           <button className="btn quiet" onClick={() => go('jugar', fen)}>Jugar desde aquí</button>
           <label className="check"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Motor en vivo</label>
         </div>

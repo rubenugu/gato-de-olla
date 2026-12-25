@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ask } from '../components/Ask'
 import { ARROW, Board } from '../components/Board'
 import { Hero, Says } from '../components/Cat'
 import { Icon } from '../components/Icon'
@@ -57,7 +58,7 @@ export function Play({ startFen }: { startFen?: string }) {
         <label className="stack">Nivel {settings.playElo}, {roast(settings.playElo)}
           <input type="range" min={MIN_ELO} max={MAX_ELO} step={10} value={settings.playElo} onChange={(e) => updateSettings({ playElo: Number(e.target.value) })} />
         </label>
-        <label className="check"><input type="checkbox" checked={settings.adaptive} onChange={(e) => updateSettings({ adaptive: e.target.checked })} /> Ajustar el nivel según mis resultados</label>
+        {!startFen && <label className="check"><input type="checkbox" checked={settings.adaptive} onChange={(e) => updateSettings({ adaptive: e.target.checked })} /> Ajustar el nivel según mis resultados</label>}
         <fieldset className="chips"><legend>Reloj</legend>
           {CLOCKS.map(([v, label]) => (
             <label key={v}><input type="radio" name="clock" checked={settings.clock === v} onChange={() => updateSettings({ clock: v })} /><span>{label}</span></label>
@@ -222,6 +223,12 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
     return () => clearTimeout(timer)
   }, [outcome, resigned])
 
+  // En el celular las jugadas van en un solo renglón: se muestra el final.
+  const moves = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (moves.current) moves.current.scrollLeft = moves.current.scrollWidth
+  }, [position])
+
   const undo = () => {
     // Regresa hasta tu turno anterior.
     const n = myTurn ? 2 : 1
@@ -278,7 +285,10 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
             <><h2>{title}</h2><p>{how}{level}</p></>
           ) : error ? (
             <><p>{error}</p><button className="link" onClick={() => setAttempt(attempt + 1)}>Reintentar</button></>
-          ) : <p>{myTurn ? (chess.inCheck() ? 'Estás en jaque.' : 'Te toca.') : 'Déjame pensar…'}</p>}
+          ) : (
+            <><p>{myTurn ? (chess.inCheck() ? 'Estás en jaque.' : 'Te toca.') : 'Déjame pensar…'}</p>
+              {history.length > 0 && <p className="line played" ref={moves}>{history.map((s, i) => `${i % 2 === 0 && !match.startFen ? `${i / 2 + 1}. ` : ''}${formatSan(s, settings.notation)}`).join(' ')}</p>}</>
+          )}
         </Says>
         <div className="row">
           {over ? (
@@ -286,11 +296,14 @@ function Table({ initial, onLeave }: { initial: Match; onLeave: () => void }) {
           ) : (
             <><button className="btn quiet" disabled={!myTurn} onClick={askHint}><Icon name="foco" size={20} /> Pista</button>
               {!timed && <button className="btn quiet" disabled={!canUndo} onClick={undo}>Deshacer</button>}
-              <button className="btn dark" onClick={() => (match.ucis.length < 2 ? (localStorage.removeItem(KEY), onLeave()) : confirm('¿Rendirte en esta partida?') && setResigned(true))}>
+              <button className="btn dark" onClick={async () => {
+                if (match.ucis.length < 2) return localStorage.removeItem(KEY), onLeave()
+                // La partida pudo terminar por tiempo mientras la pregunta estaba abierta.
+                if (await ask('¿Te rindes en esta partida?', 'Rendirme') && !finished.current) setResigned(true)
+              }}>
                 {match.ucis.length < 2 ? 'Salir' : 'Rendirme'}</button></>
           )}
         </div>
-        <p className="line">{history.map((s, i) => `${i % 2 === 0 && !match.startFen ? `${i / 2 + 1}. ` : ''}${formatSan(s, settings.notation)}`).join(' ')}</p>
       </div>
     </div>
   )

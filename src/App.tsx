@@ -1,3 +1,4 @@
+import { AskHost } from './components/Ask'
 import { Bean, Icon } from './components/Icon'
 import { rivalOf } from './lib/words'
 import { useRoute } from './router'
@@ -43,6 +44,7 @@ export function App() {
           : view === 'ajustes' ? <SettingsView />
           : <Home />}
       </main>
+      <AskHost />
     </div>
   )
 }

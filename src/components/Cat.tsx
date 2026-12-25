@@ -81,7 +81,7 @@ export function Says({ mood, watch, children }: { mood: Mood; watch?: string; ch
   return (
     <div className="says">
       <Cat mood={mood} size={132} watch={watch} />
-      <div className="bubble">{children}</div>
+      <div className="bubble" role="status">{children}</div>
     </div>
   )
 }

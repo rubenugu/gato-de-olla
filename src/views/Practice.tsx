@@ -151,8 +151,14 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
         <progress className="goal" value={index + (done ? 1 : 0)} max={queue.length} aria-label="Avance de la lección" />
       </div>
       <Says mood={status === 'bien' ? 'fascinada' : status === 'casi' ? 'confundida' : status === 'respuesta' ? 'nerd' : status === 'revisando' ? 'pensando' : hint ? 'penosa' : 'contento'} watch={tried?.slice(2, 4)}>
-        <p><b>Juegan las {ex.color === 'w' ? 'blancas' : 'negras'}. Encuentra la mejor jugada.</b></p>
-        <p className="muted">{game ? `De tu partida contra ${rivalOf(game).name}, jugada ${Math.ceil(ex.ply / 2)}` : `Jugada ${Math.ceil(ex.ply / 2)}`}</p>
+        {status === 'jugar' ? (
+          <><p><b>Juegan las {ex.color === 'w' ? 'blancas' : 'negras'}. Encuentra la mejor jugada.</b></p>
+            <p className="muted">{game ? `Contra ${rivalOf(game).name}, jugada ${Math.ceil(ex.ply / 2)}` : `Jugada ${Math.ceil(ex.ply / 2)}`}</p></>
+        ) : status === 'revisando' ? <p>Revisando tu jugada…</p> : (
+          <><p><b>{message}</b></p>
+            {done && ex.bestLine.length > 1 && <p>Continuación: {ex.bestLine.map(san).join(' ')}</p>}
+            {done && <a href={`#/revision/${encodeURIComponent(ex.gameId)}`}>Ver la partida</a>}</>
+        )}
       </Says>
       <div className="lesson-board">
         <Board
@@ -162,22 +168,17 @@ function Lesson({ initial, onExit }: { initial: Exercise[]; onExit: () => void }
           arrows={status === 'respuesta' ? [{ uci: ex.bestUci, color: ARROW.mejor }] : []}
         />
       </div>
-      <div className={`sheet ${status}`} role="status">
+      <div className="sheet">
         {status === 'jugar' && (
           <><button className="btn quiet" onClick={() => setHint(true)} disabled={hint}><Icon name="foco" size={20} /> Pista</button>
             <button className="btn quiet" onClick={reveal}>Ver respuesta</button></>
         )}
-        {status === 'revisando' && <p>Revisando tu jugada…</p>}
         {status === 'casi' && (
-          <><p>{message}</p><div className="row">
-            <button className="btn quiet" onClick={reveal}>Ver respuesta</button>
-            <button className="btn" onClick={() => { setTried(null); setStatus('jugar') }}>Intentar otra vez</button></div></>
+          <><button className="btn quiet" onClick={reveal}>Ver respuesta</button>
+            <button className="btn" onClick={() => { setTried(null); setStatus('jugar') }}>Intentar otra vez</button></>
         )}
         {done && (
-          <><div><p><b>{message}</b></p>
-            {ex.bestLine.length > 1 && <p>Continuación: {ex.bestLine.map(san).join(' ')}</p>}
-            <a href={`#/revision/${encodeURIComponent(ex.gameId)}`}>Ver la partida</a></div>
-            <button className="btn" autoFocus onClick={next}>Continuar</button></>
+          <button className="btn" autoFocus onClick={next}>Continuar</button>
         )}
       </div>
     </div>
