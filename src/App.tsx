@@ -17,6 +17,9 @@ const TABS = [
   ['patrones', 'Patrones', 'barras'], ['jugar', 'Jugar', 'caballo'],
 ] as const
 
+/** A dónde regresa la flecha cuando el tablero ocupa la pantalla y no hay barra. */
+const BACK: Record<string, string> = { revision: 'partidas', tactica: 'ejercicios' }
+
 export function App() {
   const { view, arg } = useRoute()
   const { progress } = useStore()
@@ -24,6 +27,7 @@ export function App() {
   return (
     <div className={`app v-${view}`}>
       <header className="top">
+        <a href={`#/${BACK[view] ?? 'inicio'}`} className="volver" aria-label="Volver"><Icon name="atras" size={26} /></a>
         <a href="#/inicio" className="brand">Gato de Olla</a>
         <span className="beans" title="Granos de café ganados"><Bean /> {progress.beans.toLocaleString('es-MX')}<span className="sr"> granos</span></span>
         <a href="#/ajustes" className="gear" aria-label="Ajustes"><Icon name="engrane" size={24} /></a>

@@ -6,6 +6,7 @@ import { EvalGraph } from '../components/Charts'
 import { Icon } from '../components/Icon'
 import { CLASS_INFO, formatEval, isMistake, parseGame, playLine, winPercent } from '../lib/analysis'
 import { engines, type Line } from '../lib/engine'
+import { isKey, playDelay } from '../lib/replay'
 import { formatSan } from '../lib/san'
 import type { MoveClass, MoveReview } from '../lib/types'
 import { explain, meOf, OUTCOME, rivalOf, shortDate } from '../lib/words'
@@ -28,12 +29,29 @@ export function Review({ id }: { id: string }) {
   const [flipped, setFlipped] = useState(false)
   const [live, setLive] = useState(false)
   const total = parsed?.moves.length ?? 0
+  /** Jugada desde la que corre la reproducción; null en pausa. */
+  const [from, setFrom] = useState<number | null>(null)
 
   const goTo = (p: number) => {
+    setFrom(null)
     setVariation([])
     setPly(Math.max(0, Math.min(total, p)))
   }
   const back = () => (variation.length ? setVariation(variation.slice(0, -1)) : goTo(ply - 1))
+  const start = () => {
+    const at = ply >= total ? 0 : ply
+    goTo(at)
+    setFrom(at)
+  }
+  useEffect(() => {
+    if (from === null || !game) return
+    const stop = (p: number) => p >= total || (!!analysis?.moves[p - 1] && isKey(analysis.moves[p - 1], game.userColor))
+    if (ply >= total || (ply !== from && stop(ply))) return setFrom(null)
+    let next = ply + 1
+    while (!stop(next)) next++
+    const timer = setTimeout(() => setPly(ply + 1), ply === from ? 200 : playDelay(ply - from, next - ply))
+    return () => clearTimeout(timer)
+  }, [from, ply, total, analysis, game])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,12 +86,12 @@ export function Review({ id }: { id: string }) {
   }
 
   const orientation = flipped ? (game.userColor === 'w' ? 'b' : 'w') : game.userColor
-  const move = ply > 0 && !variation.length ? analysis?.moves[ply - 1] : undefined
+  const move = ply > 0 && !variation.length && from === null ? analysis?.moves[ply - 1] : undefined
   const last = variation.length ? variation[variation.length - 1] : ply ? parsed.moves[ply - 1].from + parsed.moves[ply - 1].to : undefined
   const evalNow = live && lines[0] ? lines[0] : variation.length ? undefined : analysis?.evals[ply]
   const san = (s: string) => formatSan(s, settings.notation)
   const busy = job?.gameId === id
-  const nextMistake = analysis?.moves.find((m) => m.ply > ply && m.color === game.userColor && isMistake(m.cls))
+  const running = from !== null
   const arrows = live && lines[0]?.pv[0]
     ? [{ uci: lines[0].pv[0], color: ARROW.motor }]
     : move && move.bestUci && !['mejor', 'excelente'].includes(move.cls) ? [{ uci: move.bestUci, color: ARROW.mejor }] : []
@@ -95,6 +113,7 @@ export function Review({ id }: { id: string }) {
             fen={fen} orientation={orientation} lastMove={last} arrows={arrows}
             mark={move ? { square: move.uci.slice(2, 4), cls: move.cls } : undefined}
             onMove={(uci) => {
+              setFrom(null)
               const next = parsed.moves[ply]
               if (!variation.length && next && next.from + next.to + (next.promotion ?? '') === uci) goTo(ply + 1)
               else setVariation([...variation, uci])
@@ -103,12 +122,9 @@ export function Review({ id }: { id: string }) {
         </div>
         {player(bottom, orientation)}
         <div className="controls">
-          <button className="icon" onClick={() => goTo(0)} aria-label="Ir al inicio"><Icon name="ini" /></button>
-          <button className="icon" onClick={back} aria-label="Jugada anterior"><Icon name="ant" /></button>
-          <button className="icon" onClick={() => goTo(ply + 1)} aria-label="Jugada siguiente"><Icon name="seg" /></button>
-          <button className="icon" onClick={() => goTo(total)} aria-label="Ir al final"><Icon name="fin" /></button>
-          <button className="icon" onClick={() => setFlipped(!flipped)} aria-label="Girar tablero"><Icon name="girar" /></button>
-          {nextMistake && <button className="btn oro" onClick={() => goTo(nextMistake.ply)}>Siguiente error</button>}
+          <button className="btn quiet" onClick={back} disabled={!ply && !variation.length}><Icon name="ant" size={20} /> Anterior</button>
+          <button className="btn quiet" onClick={() => setFrom(null)} disabled={!running}><Icon name="pausa" size={20} /> Pausa</button>
+          <button className="btn oro" onClick={start} disabled={running || !total}><Icon name="seg" size={20} /> Play</button>
         </div>
       </div>
 
@@ -117,6 +133,10 @@ export function Review({ id }: { id: string }) {
           <Says mood="pensando" watch={last?.slice(2, 4)}>
             <p>Estás explorando: {branch.sans.map(san).join(' ')}</p>
             <button className="link" onClick={() => setVariation([])}>Volver a la partida</button>
+          </Says>
+        ) : running ? (
+          <Says mood="contento" watch={last?.slice(2, 4)}>
+            <p>{ply ? <><b>{Math.ceil(ply / 2)}. {san(parsed.moves[ply - 1].san)}</b> {analysis ? 'Me detengo en lo importante.' : ''}</> : 'Aquí vamos.'}</p>
           </Says>
         ) : !analysis ? (
           <Says mood={busy ? 'cargando' : 'contento'}>
@@ -136,8 +156,11 @@ export function Review({ id }: { id: string }) {
           </Says>
         )}
 
+        <details className="more" open={wide}>
+        <summary>Más de esta partida <Icon name="baja" size={18} /></summary>
         <div className="row">
           <button className="btn quiet" onClick={() => go('jugar', fen)}>Jugar desde aquí</button>
+          <button className="btn quiet" onClick={() => setFlipped(!flipped)}><Icon name="girar" size={20} /> Girar tablero</button>
           <label className="check"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Motor en vivo</label>
         </div>
 
@@ -171,10 +194,14 @@ export function Review({ id }: { id: string }) {
             </li>
           ))}
         </ol>
+        </details>
       </div>
     </div>
   )
 }
+
+/** En la computadora hay lugar para los detalles; en el celular se abren aparte. */
+const wide = matchMedia('(min-width: 960px)').matches
 
 /** Canela va contigo: tus errores le dan asco o tristeza y los del rival le sorprenden. */
 function reaction(m: MoveReview, mine: boolean): Mood {
@@ -186,7 +213,7 @@ function reaction(m: MoveReview, mine: boolean): Mood {
 function EvalBar({ value, text, flipped }: { value: number; text: string; flipped: boolean }) {
   return (
     <div className={`evalbar ${flipped ? 'flipped' : ''}`} role="img" aria-label={text ? `Evaluación ${text}` : 'Sin evaluación'}>
-      <i style={{ height: `${value}%` }} /><span className={value >= 50 ? 'on-white' : 'on-black'}>{text}</span>
+      <i style={{ '--v': `${value}%` } as React.CSSProperties} /><span className={value >= 50 ? 'on-white' : 'on-black'}>{text}</span>
     </div>
   )
 }
